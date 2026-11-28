@@ -1340,4 +1340,6 @@ ohmCoastline:
     AWS_ACCESS_KEY_ID: {{AWS_KEY}}
     AWS_SECRET_ACCESS_KEY: {{AWS_KEY_SECRET}}
     LOAD_TILER_DB: "false"
+    # Build coastline-ohm.pmtiles for the coastline editor
+    BUILD_PMTILES: "true"
     MAX_DROP_PCT: "20"
