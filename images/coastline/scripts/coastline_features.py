@@ -364,18 +364,31 @@ def check_duplicates(ways, issues):
     if not ids:
         return set()
     node_arr = np.concatenate([np.frombuffer(ways[i].nodes, dtype=np.int64) for i in ids])
-    way_arr = np.concatenate([np.full(len(ways[i].nodes), k, dtype=np.int64) for k, i in enumerate(ids)])
-    order = np.argsort(node_arr, kind="stable")
+    way_arr = np.repeat(np.arange(len(ids), dtype=np.int32),
+                        np.fromiter((len(ways[i].nodes) for i in ids), dtype=np.int64, count=len(ids)))
+    # sort by node, then way
+    order = np.lexsort((way_arr, node_arr))
     node_arr, way_arr = node_arr[order], way_arr[order]
+    del order
+    # one entry per (node, way): closed ways repeat their first node
+    keep = np.ones(len(node_arr), dtype=bool)
+    keep[1:] = (node_arr[1:] != node_arr[:-1]) | (way_arr[1:] != way_arr[:-1])
+    node_arr, way_arr = node_arr[keep], way_arr[keep]
+    # keep only nodes used by 2+ ways, so the groups below are few and small
+    same = node_arr[1:] == node_arr[:-1]
+    keep = np.zeros(len(node_arr), dtype=bool)
+    keep[1:] |= same
+    keep[:-1] |= same
+    node_arr, way_arr = node_arr[keep], way_arr[keep]
+    del keep, same
     shared = Counter()
     bounds = np.flatnonzero(np.diff(node_arr)) + 1
+    del node_arr
     for grp in np.split(way_arr, bounds):
-        uniq = np.unique(grp)
-        if len(uniq) < 2:
-            continue
-        for x in range(len(uniq)):
-            for y in range(x + 1, len(uniq)):
-                shared[(int(uniq[x]), int(uniq[y]))] += 1
+        for x in range(len(grp)):
+            for y in range(x + 1, len(grp)):
+                shared[(int(grp[x]), int(grp[y]))] += 1
+    del way_arr, bounds
     found = set()
     for (x, y), n in shared.items():
         a, b = ways[ids[x]], ways[ids[y]]
@@ -487,14 +500,20 @@ def main(coast_pbf, boundaries_pbf, errors_path, out_dir):
     log(f"{len(ways)} coastline ways")
     starts, ends = endpoint_index(ways)
 
+    log("writing coastline features")
     n_lines = write_seq(f"{out_dir}/coastlines.geojsonseq", coastline_features(ways, way_rels, starts, ends))
 
     issues = Issues()
+    log("checking duplicates")
     dup_pairs = check_duplicates(ways, issues)
     check_reversed(ways, starts, ends, dup_pairs, issues)
+    log("checking gaps")
     n_open = check_gaps(open_ends(ways, starts, ends), issues)
+    log("checking rings")
     check_rings(ways, starts, issues)
+    log("checking way shapes")
     check_way_shapes(ways, issues)
+    log("checking pipeline errors")
     other = check_pipeline_errors(ways, read_pipeline_errors(errors_path), issues)
     n_issues = write_seq(f"{out_dir}/issues.geojsonseq", issues.items)
 
