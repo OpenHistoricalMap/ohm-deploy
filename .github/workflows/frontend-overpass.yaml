@@ -45,7 +45,7 @@ jobs:
         uses: actions/checkout@v6
         with:
           repository: OpenHistoricalMap/overpass-turbo
-          ref: f986777f7f8752272535b90b124d3e9e26185a97
+          ref: 7326b3f9b2b3797ddc1924455ac87b4ea7524f94
           path: overpass-turbo
 
       - name: Enable Corepack
