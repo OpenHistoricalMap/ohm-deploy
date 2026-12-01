@@ -647,7 +647,14 @@ BEGIN
       -- 1901 and the next starts in 1902, the decimal dates leave a 1 day gap.
       WHERE g.s IS NULL OR g.e IS NULL OR g.e - g.s > 2.0 / 365
     )
-    SELECT DISTINCT ON (id) *, %s
+    -- Extra attributes read from tags, no reimport needed:
+    --   rail (#1449), voltage/frequency (#1452), toll (#1468)
+    SELECT DISTINCT ON (id) *,
+      NULLIF(tags->'rail', '') AS rail,
+      NULLIF(tags->'voltage', '') AS voltage,
+      NULLIF(tags->'frequency', '') AS frequency,
+      NULLIF(tags->'toll', '') AS toll,
+      %s
     FROM rail_final;
   $sql$, lang_columns);
 
