@@ -75,16 +75,7 @@
 
       "generator:*",
       "tactile_paving",
-      "crossing:markings",
-      "crossing:island",
-      "crossing:barrier",
-      "traffic_sign",
-      "traffic_sign:*",
-      "traffic_signals",
-      "traffic_signals:*",
       "button_operated",
-      "sidewalk:*",
-      "parking:*",
       "lit",
       "smoothness",
       "ele"

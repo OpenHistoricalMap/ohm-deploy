@@ -82,7 +82,7 @@
           "key": "electrified"
         },
         {
-          "type": "string",
+          "type": "boolint",
           "name": "highspeed",
           "key": "highspeed"
         },
@@ -92,9 +92,14 @@
           "key": "usage"
         },
         {
-          "type": "string",
+          "type": "boolint",
           "name": "street_running",
           "key": "street_running"
+        },
+        {
+          "type": "boolint",
+          "name": "toll",
+          "key": "toll"
         },
         {
           "type": "string",

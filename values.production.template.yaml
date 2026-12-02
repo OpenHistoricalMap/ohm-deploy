@@ -607,7 +607,7 @@ osm-seed:
     env:
       # --- Settings
       TILER_IMPORT_FROM: osm
-      TILER_IMPORT_PBF_URL: https://planet.openhistoricalmap.org/planet/planet-261021_0000.osm.pbf
+      TILER_IMPORT_PBF_URL: https://planet.openhistoricalmap.org/planet/planet-261202_0000.osm.pbf
       REPLICATION_URL: https://planet.openhistoricalmap.org/replication/minute/
       SEQUENCE_NUMBER: "1690000"
       OVERWRITE_STATE: false
