@@ -653,7 +653,7 @@ BEGIN
       NULLIF(tags->'rail', '') AS rail,
       NULLIF(tags->'voltage', '') AS voltage,
       NULLIF(tags->'frequency', '') AS frequency,
-      NULLIF(tags->'toll', '') AS toll,
+      CASE WHEN tags->'toll' IN ('yes', 'true', '1') THEN 1 END AS toll,
       %s
     FROM rail_final;
   $sql$, lang_columns);
