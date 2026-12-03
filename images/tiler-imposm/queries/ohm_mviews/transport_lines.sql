@@ -71,9 +71,10 @@ BEGIN
           OR (NULLIF(sm.service, '')   IS NOT NULL AND sm.service      IS DISTINCT FROM tl.service)
           OR (NULLIF(sm.ford, '')      IS NOT NULL AND sm.ford         IS DISTINCT FROM tl.ford)
           OR (NULLIF(sm.electrified,'')IS NOT NULL AND sm.electrified  IS DISTINCT FROM tl.electrified)
-          OR (NULLIF(sm.highspeed, '') IS NOT NULL AND sm.highspeed    IS DISTINCT FROM tl.highspeed)
+          OR (NULLIF(sm.highspeed, 0)  IS NOT NULL AND sm.highspeed    IS DISTINCT FROM tl.highspeed)
           OR (NULLIF(sm.usage, '')     IS NOT NULL AND sm.usage        IS DISTINCT FROM tl.usage)
-          OR (NULLIF(sm.street_running, '') IS NOT NULL AND sm.street_running IS DISTINCT FROM tl.street_running)
+          OR (NULLIF(sm.street_running, 0) IS NOT NULL AND sm.street_running IS DISTINCT FROM tl.street_running)
+          OR (NULLIF(sm.toll, 0)      IS NOT NULL AND sm.toll         IS DISTINCT FROM tl.toll)
           OR (NULLIF(sm.railway, '')   IS NOT NULL AND sm.railway      IS DISTINCT FROM tl.railway)
           OR (NULLIF(sm.aeroway, '')   IS NOT NULL AND sm.aeroway      IS DISTINCT FROM tl.aeroway)
           OR (NULLIF(sm.aerialway, '') IS NOT NULL AND sm.aerialway    IS DISTINCT FROM tl.aerialway)
@@ -94,7 +95,7 @@ BEGIN
         COALESCE(CAST(tl.id AS TEXT), '') || '_' || COALESCE(CAST(tl.osm_id AS TEXT), '') AS id,
         tl.osm_id, tl.geometry, tl.highway, tl.type, tl.class, tl.name,
         tl.tunnel, tl.bridge, tl.oneway, tl.ref, tl.z_order, tl.access, tl.service,
-        tl.ford, tl.electrified, tl.highspeed, tl.usage, tl.street_running, tl.railway, tl.aeroway, tl.aerialway,
+        tl.ford, tl.electrified, tl.highspeed, tl.usage, tl.street_running, tl.toll, tl.railway, tl.aeroway, tl.aerialway,
         tl.route, tl.expressway, tl.tags,
         tl.start_date,
         NULLIF(tl.end_date, '') AS end_date,
@@ -130,7 +131,7 @@ BEGIN
       SELECT DISTINCT
         tl.osm_id, tl.geometry, tl.highway, tl.type, tl.class,
         tl.tunnel, tl.bridge, tl.oneway, tl.ref, tl.z_order, tl.access, tl.service,
-        tl.ford, tl.electrified, tl.highspeed, tl.usage, tl.street_running, tl.railway, tl.aeroway, tl.aerialway,
+        tl.ford, tl.electrified, tl.highspeed, tl.usage, tl.street_running, tl.toll, tl.railway, tl.aeroway, tl.aerialway,
         tl.route, tl.expressway, tl.tags,
         isodatetodecimaldate(pad_date(tl.start_date, 'start'), FALSE) AS w_s,
         isodatetodecimaldate(pad_date(NULLIF(tl.end_date, ''), 'end'), FALSE) AS w_e
@@ -152,7 +153,7 @@ BEGIN
         tm.id AS rel_id, tm.osm_id AS rel_osm_id, tm.member::bigint AS member_osm_id,
         tm.geometry, tm.highway, tm.type, tm.class, tm.name,
         tm.tunnel, tm.bridge, tm.oneway, tm.ref, tm.z_order, tm.access, tm.service,
-        tm.ford, tm.electrified, tm.highspeed, tm.usage, tm.street_running, tm.railway, tm.aeroway, tm.aerialway,
+        tm.ford, tm.electrified, tm.highspeed, tm.usage, tm.street_running, tm.toll, tm.railway, tm.aeroway, tm.aerialway,
         tm.route, tm.expressway, tm.tags,
         tm.start_date AS rel_start_date, NULLIF(tm.end_date, '') AS rel_end_date,
         isodatetodecimaldate(pad_date(tm.start_date, 'start'), FALSE) AS rel_s_dec,
@@ -174,7 +175,7 @@ BEGIN
       SELECT
         mw.osm_id, mw.geometry, mw.highway, mw.type, mw.class,
         mw.tunnel, mw.bridge, mw.oneway, mw.ref, mw.z_order, mw.access, mw.service,
-        mw.ford, mw.electrified, mw.highspeed, mw.usage, mw.street_running, mw.railway, mw.aeroway, mw.aerialway,
+        mw.ford, mw.electrified, mw.highspeed, mw.usage, mw.street_running, mw.toll, mw.railway, mw.aeroway, mw.aerialway,
         mw.route, mw.expressway, mw.tags,
         lower(g)::double precision AS s_dec, upper(g)::double precision AS e_dec,
         row_number() OVER (PARTITION BY mw.osm_id ORDER BY lower(g)) AS gap_n
@@ -218,7 +219,7 @@ BEGIN
       SELECT DISTINCT
         tl.osm_id, tl.geometry, tl.highway, tl.type, tl.class, tl.name AS way_name,
         tl.tunnel, tl.bridge, tl.oneway, tl.ref, tl.z_order, tl.access, tl.service,
-        tl.ford, tl.electrified, tl.highspeed, tl.usage, tl.street_running, tl.railway, tl.aeroway, tl.aerialway,
+        tl.ford, tl.electrified, tl.highspeed, tl.usage, tl.street_running, tl.toll, tl.railway, tl.aeroway, tl.aerialway,
         tl.route, tl.expressway, tl.tags,
         isodatetodecimaldate(pad_date(tl.start_date, 'start'), FALSE) AS w_s,
         isodatetodecimaldate(pad_date(NULLIF(tl.end_date, ''), 'end'), FALSE) AS w_e
@@ -250,9 +251,10 @@ BEGIN
         COALESCE(NULLIF(sm.service, ''), mw.service) AS service,
         COALESCE(NULLIF(sm.ford, ''), mw.ford) AS ford,
         COALESCE(NULLIF(sm.electrified, ''), mw.electrified) AS electrified,
-        COALESCE(NULLIF(sm.highspeed, ''), mw.highspeed) AS highspeed,
+        COALESCE(NULLIF(sm.highspeed, 0), mw.highspeed) AS highspeed,
         COALESCE(NULLIF(sm.usage, ''), mw.usage) AS usage,
-        COALESCE(NULLIF(sm.street_running, ''), mw.street_running) AS street_running,
+        COALESCE(NULLIF(sm.street_running, 0), mw.street_running) AS street_running,
+        COALESCE(NULLIF(sm.toll, 0), mw.toll) AS toll,
         COALESCE(NULLIF(sm.railway, ''), mw.railway) AS railway,
         COALESCE(NULLIF(sm.aeroway, ''), mw.aeroway) AS aeroway,
         COALESCE(NULLIF(sm.aerialway, ''), mw.aerialway) AS aerialway,
@@ -276,7 +278,7 @@ BEGIN
       SELECT
         mw.osm_id, mw.geometry, mw.highway, mw.type, mw.class, mw.way_name,
         mw.tunnel, mw.bridge, mw.oneway, mw.ref, mw.z_order, mw.access, mw.service,
-        mw.ford, mw.electrified, mw.highspeed, mw.usage, mw.street_running, mw.railway, mw.aeroway, mw.aerialway,
+        mw.ford, mw.electrified, mw.highspeed, mw.usage, mw.street_running, mw.toll, mw.railway, mw.aeroway, mw.aerialway,
         mw.route, mw.expressway, mw.tags,
         lower(g)::double precision AS s_dec, upper(g)::double precision AS e_dec,
         row_number() OVER (PARTITION BY mw.osm_id ORDER BY lower(g)) AS gap_n
@@ -325,9 +327,10 @@ BEGIN
         NULLIF(service, '') AS service,
         NULLIF(ford, '') AS ford,
         NULLIF(electrified, '') AS electrified,
-        NULLIF(highspeed, '') AS highspeed,
+        NULLIF(highspeed, 0) AS highspeed,
         NULLIF(usage, '') AS usage,
-        NULLIF(street_running, '') AS street_running,
+        NULLIF(street_running, 0) AS street_running,
+        NULLIF(toll, 0) AS toll,
         NULLIF(railway, '') AS railway,
         NULLIF(aeroway, '') AS aeroway,
         NULLIF(aerialway, '') AS aerialway,
@@ -371,9 +374,10 @@ BEGIN
         NULLIF(service, '') AS service,
         NULLIF(ford, '') AS ford,
         NULLIF(electrified, '') AS electrified,
-        NULLIF(highspeed, '') AS highspeed,
+        NULLIF(highspeed, 0) AS highspeed,
         NULLIF(usage, '') AS usage,
-        NULLIF(street_running, '') AS street_running,
+        NULLIF(street_running, 0) AS street_running,
+        NULLIF(toll, 0) AS toll,
         NULLIF(railway, '') AS railway,
         NULLIF(aeroway, '') AS aeroway,
         NULLIF(aerialway, '') AS aerialway,
@@ -424,9 +428,10 @@ BEGIN
         NULLIF(service, '') AS service,
         NULLIF(ford, '') AS ford,
         NULLIF(electrified, '') AS electrified,
-        NULLIF(highspeed, '') AS highspeed,
+        NULLIF(highspeed, 0) AS highspeed,
         NULLIF(usage, '') AS usage,
-        NULLIF(street_running, '') AS street_running,
+        NULLIF(street_running, 0) AS street_running,
+        NULLIF(toll, 0) AS toll,
         NULLIF(railway, '') AS railway,
         NULLIF(aeroway, '') AS aeroway,
         NULLIF(aerialway, '') AS aerialway,
@@ -470,9 +475,10 @@ BEGIN
         NULLIF(service, '') AS service,
         NULLIF(ford, '') AS ford,
         NULLIF(electrified, '') AS electrified,
-        NULLIF(highspeed, '') AS highspeed,
+        NULLIF(highspeed, 0) AS highspeed,
         NULLIF(usage, '') AS usage,
-        NULLIF(street_running, '') AS street_running,
+        NULLIF(street_running, 0) AS street_running,
+        NULLIF(toll, 0) AS toll,
         NULLIF(railway, '') AS railway,
         NULLIF(aeroway, '') AS aeroway,
         NULLIF(aerialway, '') AS aerialway,
@@ -520,9 +526,10 @@ BEGIN
         NULLIF(service, '') AS service,
         NULLIF(ford, '') AS ford,
         NULLIF(electrified, '') AS electrified,
-        NULLIF(highspeed, '') AS highspeed,
+        NULLIF(highspeed, 0) AS highspeed,
         NULLIF(usage, '') AS usage,
-        NULLIF(street_running, '') AS street_running,
+        NULLIF(street_running, 0) AS street_running,
+        NULLIF(toll, 0) AS toll,
         NULLIF(railway, '') AS railway,
         NULLIF(aeroway, '') AS aeroway,
         NULLIF(aerialway, '') AS aerialway,
@@ -597,7 +604,7 @@ BEGIN
         c.id || '_rl_' || ABS(rl.rel_osm_id)::text AS id,
         c.osm_id, c.geometry, c.type, c.construction, c.golf, c.class, c.name,
         c.tunnel, c.bridge, c.oneway, c.ref, c.z_order, c.access, c.service,
-        c.ford, c.electrified, c.highspeed, c.usage, c.street_running, c.railway,
+        c.ford, c.electrified, c.highspeed, c.usage, c.street_running, c.toll, c.railway,
         c.aeroway, c.aerialway, c.highway, c.route, c.expressway,
         CASE WHEN o.s IS NOT DISTINCT FROM c.start_decdate THEN c.start_date
              ELSE NULLIF(decimaldatetoisodate(o.s), '') END AS start_date,
@@ -621,7 +628,7 @@ BEGIN
         c.id || '_rlgap_' || g.n::text AS id,
         c.osm_id, c.geometry, c.type, c.construction, c.golf, c.class, c.name,
         c.tunnel, c.bridge, c.oneway, c.ref, c.z_order, c.access, c.service,
-        c.ford, c.electrified, c.highspeed, c.usage, c.street_running, c.railway,
+        c.ford, c.electrified, c.highspeed, c.usage, c.street_running, c.toll, c.railway,
         c.aeroway, c.aerialway, c.highway, c.route, c.expressway,
         CASE WHEN g.s IS NULL THEN NULL
              WHEN c.start_decdate IS NOT NULL AND abs(g.s - c.start_decdate) < 1e-9 THEN c.start_date
@@ -648,12 +655,11 @@ BEGIN
       WHERE g.s IS NULL OR g.e IS NULL OR g.e - g.s > 2.0 / 365
     )
     -- Extra attributes read from tags, no reimport needed:
-    --   rail (#1449), voltage/frequency (#1452), toll (#1468)
+    --   rail (#1449), voltage/frequency (#1452)
     SELECT DISTINCT ON (id) *,
       NULLIF(tags->'rail', '') AS rail,
       NULLIF(tags->'voltage', '') AS voltage,
       NULLIF(tags->'frequency', '') AS frequency,
-      NULLIF(tags->'toll', '') AS toll,
       %s
     FROM rail_final;
   $sql$, lang_columns);
