@@ -12,6 +12,9 @@ graphhopper:
       custom_model_files: [ohm_horse.json]
     - name: carriage
       custom_model_files: [ohm_carriage.json]
+    # land on foot plus ferry/sea routes (#1475, #1476); rail comes later (#1474)
+    - name: mixed
+      custom_model_files: [ohm_mixed.json]
   profiles_ch: []
   # LM keeps per-request custom models (the date filter) fast
   profiles_lm:
@@ -19,13 +22,15 @@ graphhopper:
     - profile: foot
     - profile: horse
     - profile: carriage
-  graph.encoded_values: car_access, car_average_speed, road_access, foot_access, foot_priority, foot_average_speed, road_class, road_environment, osm_way_id, ohm_start, ohm_end
+    - profile: mixed
+  graph.encoded_values: car_access, car_average_speed, road_access, foot_access, foot_priority, foot_average_speed, road_class, road_environment, osm_way_id, ohm_start, ohm_end, ohm_ferry_speed
   prepare.min_network_size: 200
   prepare.subnetworks.threads: 2
   prepare.lm.threads: 2
   import.osm.ignored_highways: proposed
   routing.snap_preventions_default: tunnel, bridge, ferry
-  routing.non_ch.max_waypoint_distance: 1000000
+  # sea routes cross oceans, e.g. Sevilla - La Habana is ~7500 km
+  routing.non_ch.max_waypoint_distance: 20000000
   # the API is public and takes any custom_model, so cap the work per request
   routing.max_visited_nodes: 1500000
   graph.dataaccess.default_type: RAM_STORE

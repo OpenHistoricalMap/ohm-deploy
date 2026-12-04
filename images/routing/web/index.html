@@ -50,7 +50,7 @@
     <div class="row">
       <label>Date <input id="date" type="date" value="1950-01-01" min="0001-01-01"></label>
       <label>Profile
-        <select id="profile"><option value="car">car</option><option value="foot">foot</option><option value="horse">horse</option><option value="carriage">carriage</option></select>
+        <select id="profile"><option value="car">car</option><option value="foot">foot</option><option value="horse">horse</option><option value="carriage">carriage</option><option value="mixed">mixed</option></select>
       </label>
     </div>
     <label>Year <input id="year" type="range" min="1700" max="2026" value="1950"></label>
@@ -212,11 +212,13 @@ async function route() {
   }
   const p = dated.value;
   map.getSource('dated').setData(line(p));
-  setSummary(`<b>${km(p.distance)}</b> · ${Math.round(p.time / 60000)} min on ${$('date').value}${plainTxt}`);
+  setSummary(`<b>${km(p.distance)}</b> · ${dur(p.time)} on ${$('date').value}${plainTxt}`);
   renderWays(p);
 }
 
 function km(m) { return (m / 1000).toFixed(1) + ' km'; }
+// sea routes take days, so show days when it is more than one
+function dur(ms) { const min = Math.round(ms / 60000); return min < 1440 ? min + ' min' : (min / 1440).toFixed(1) + ' days'; }
 
 // Group consecutive path segments by OSM way id
 function segments(p) {
