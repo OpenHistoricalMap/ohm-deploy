@@ -35,7 +35,8 @@ Between an old and a new coast there is a "bubble": the land that was gained or 
 | `coastlines` | all the coastline ways, of all dates |
 | `land` | the land of today, OHM only (no OSM fill) |
 | `land_dated` | what to paint on top of `land`: `fill` (`land` or `water`) from `start_date` to `end_date` (empty = always / until today), and `kind` (`gained`, `lost`, `island`, `lake`) |
-| `issues` | problems to fix, with `priority` 1 (first) to 4 |
+| `issues` | problems to fix, with `priority` 1 (first) to 4. Gaps and open ends on a loose piece shorter than `MAIN_CHAIN_KM` (default 50 km), like a river bank, get priority 4 |
+| `issue_index` | one point per issue at zoom 0, for the editor issue list |
 | `pipeline_errors` | raw osmcoastline errors |
 
 Issue types: `gap`, `dangling_end`, `reversed_neighbour`, `duplicate`, `overlap`, `overlap_dated`, `clockwise_ring`, `self_intersection`, `tiny_way`, `pipeline_fix`, and for dates `bad_date`, `variant_open` (two coasts at one node in the same year), `bubble_open` (the new coast does not come back to the old one), `bubble_crossing` (old and new coast cross with no node).

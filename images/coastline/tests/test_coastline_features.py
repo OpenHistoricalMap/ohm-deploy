@@ -138,7 +138,12 @@ def has_ways(props, *ids):
 
 def run(tmp):
     coast, bounds, errors = build_fixture(tmp)
-    cf.main(coast, bounds, errors, tmp)
+    # the fixture pieces are short: keep the normal priorities
+    old, cf.MAIN_CHAIN_KM = cf.MAIN_CHAIN_KM, 0
+    try:
+        cf.main(coast, bounds, errors, tmp)
+    finally:
+        cf.MAIN_CHAIN_KM = old
     return read_seq(f"{tmp}/coastlines.geojsonseq"), read_seq(f"{tmp}/issues.geojsonseq")
 
 
@@ -243,7 +248,31 @@ def test_bad_dates():
     assert p["type"] == "bad_date" and p["way_ids"] == "1" and "about 1900" in p["message"], p
 
 
+def test_loose_pieces():
+    ways = {
+        # a long coast (about 111 km) with a 20 m gap
+        1: cf.Way(1, 1, [1, 2], [0, 1], [0, 0], "", ""),
+        2: cf.Way(2, 1, [3, 4], [1 + 20 * M, 2], [0, 0], "", ""),
+        # a short loose piece (a river bank) with a 5 m gap, far from the rest
+        3: cf.Way(3, 1, [5, 6], [0, 100 * M], [5, 5], "", ""),
+        4: cf.Way(4, 1, [7, 8], [105 * M, 300 * M], [5, 5], "", ""),
+    }
+    starts, ends = cf.endpoint_index(ways)
+    issues = cf.Issues()
+    cf.check_gaps(ways, starts, ends, cf.open_ends(ways, starts, ends), issues)
+    props = [f["properties"] for f in issues.items]
+    by_nodes = {(p["type"], p["node_ids"]): p for p in props}
+    main_gap = by_nodes[("gap", "2,3")]
+    assert main_gap["priority"] == 2 and "loose" not in main_gap["message"], props
+    river_gap = by_nodes[("gap", "6,7")]
+    assert river_gap["priority"] == 4 and "loose piece of 0.3 km" in river_gap["message"], props
+    assert by_nodes[("dangling_end", "1")]["priority"] == 3, props
+    # the two far ends of the river piece pair with each other (300 m), also priority 4
+    assert by_nodes[("gap", "5,8")]["priority"] == 4, props
+
+
 if __name__ == "__main__":
+    test_loose_pieces()
     test_dates()
     test_bad_dates()
     test_all()

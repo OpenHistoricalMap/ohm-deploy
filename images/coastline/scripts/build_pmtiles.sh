@@ -7,6 +7,7 @@
 #   coastlines       natural=coastline ways with dangling ends and boundary relations
 #   land             osmcoastline land polygons from OHM only
 #   issues           coastline issues (scripts/coastline_features.py)
+#   issue_index      one point per issue, zoom 0 only (the editor issue list)
 #   pipeline_errors  raw osmcoastline errors
 #   land_dated       land that changed: polygons between an old and a new coast, with dates
 #
@@ -101,10 +102,20 @@ tip -o "$work/issues.pmtiles" -l issues -Z0 -r1 \
   --no-feature-limit --no-tile-size-limit "$work/issues.geojsonseq"
 tip -o "$work/pipeline_errors.pmtiles" -l pipeline_errors -Z0 -r1 \
   --no-feature-limit --no-tile-size-limit "$work/pipeline_errors.geojsonseq"
+# one point per issue in the zoom 0 tile, so the editor can list all issues of the world
+# (short issue lines are dropped at zoom 0)
+jq -c '.geometry |= {type: "Point", coordinates: (
+    if .type == "Point" then .coordinates
+    elif .type == "LineString" then .coordinates[(.coordinates | length / 2 | floor)]
+    elif .type == "Polygon" or .type == "MultiLineString" then .coordinates[0][0]
+    elif .type == "MultiPolygon" then .coordinates[0][0][0]
+    else [0, 0] end)}' "$work/issues.geojsonseq" > "$work/issue_index.geojsonseq"
+tippecanoe --force --quiet -Z0 -z0 -r1 -l issue_index \
+  --no-feature-limit --no-tile-size-limit -o "$work/issue_index.pmtiles" "$work/issue_index.geojsonseq"
 
 tile-join --force --no-tile-size-limit -o "$OUT_DIR/$PMTILES_NAME.tmp.pmtiles" \
   "$work/coastlines.pmtiles" "$work/land.pmtiles" "$work/land_dated.pmtiles" "$work/issues.pmtiles" \
-  "$work/pipeline_errors.pmtiles"
+  "$work/pipeline_errors.pmtiles" "$work/issue_index.pmtiles"
 mv "$OUT_DIR/$PMTILES_NAME.tmp.pmtiles" "$OUT_DIR/$PMTILES_NAME"
 
 jq --argjson rc "$rc" --arg planet "${PLANET_KEY:-$PLANET_FILE}" \
