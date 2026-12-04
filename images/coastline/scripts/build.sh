@@ -21,6 +21,11 @@ fi
 
 log "filtering natural=coastline"
 osmium tags-filter "$PLANET_FILE" w/natural=coastline -o "$work/coastline.osm.pbf" --overwrite
+if [ "$DATED_LAND" = "true" ]; then
+  log "keeping the coastlines of today (dated_coastlines.py)"
+  current_coastlines "$work/coastline.osm.pbf" "$work/coastline-current.osm.pbf"
+  mv "$work/coastline-current.osm.pbf" "$work/coastline.osm.pbf"
+fi
 
 # Exit codes: 0 ok, 1 warnings, 2 errors (output still usable), 3 fatal
 log "running osmcoastline"
