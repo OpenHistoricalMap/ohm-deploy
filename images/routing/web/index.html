@@ -50,10 +50,10 @@
     <div class="row">
       <label>Date <input id="date" type="date" value="1950-01-01" min="0001-01-01"></label>
       <label>Profile
-        <select id="profile"><option value="car">car</option><option value="foot">foot</option><option value="horse">horse</option><option value="carriage">carriage</option><option value="mixed">mixed</option></select>
+        <select id="profile"><option value="car">car</option><option value="foot">foot</option><option value="horse">horse</option><option value="carriage">carriage</option><option value="train">train</option><option value="ship">ship</option><option value="mixed">mixed (foot + ship + train)</option></select>
       </label>
     </div>
-    <label>Year <input id="year" type="range" min="1700" max="2026" value="1950"></label>
+    <label>Year <input id="year" type="range" min="1500" max="2026" value="1950"></label>
     <div class="row">
       <label style="flex-direction:row;display:flex;gap:6px;align-items:center"><input id="compare" type="checkbox" checked> Show route without date filter</label>
       <button id="reset">Reset</button>
@@ -161,6 +161,7 @@ function reset(clearMarkers = true) {
   for (const id of ['plain', 'dated', 'hl']) map.getSource(id)?.setData(empty());
   $('ways').innerHTML = '';
   setSummary('Pick two points.');
+  saveUrl();
 }
 $('reset').onclick = () => reset();
 
@@ -183,6 +184,8 @@ async function gh(withDate) {
     points: pts, profile: $('profile').value, points_encoded: false, instructions: false,
     details: ['osm_way_id', 'street_name', 'road_class', 'ohm_start', 'ohm_end'],
   };
+  // ferries are not used to snap a point by default, so the ship profile could never start
+  if (body.profile === 'ship') body.snap_preventions = [];
   if (withDate) {
     const d = toDecimal($('date').value);
     body.custom_model = { priority: [{ if: `ohm_start > ${d} || ohm_end < ${d}`, multiply_by: '0' }] };
@@ -194,7 +197,17 @@ async function gh(withDate) {
 }
 
 let seq = 0;
+// Keep A, B, profile and date in the URL so a route can be shared. The #zoom/lat/lng hash stays.
+function saveUrl() {
+  const params = new URLSearchParams();
+  for (const [lng, lat] of pts) params.append('point', lat.toFixed(5) + ',' + lng.toFixed(5));
+  params.set('profile', $('profile').value);
+  params.set('date', $('date').value);
+  history.replaceState(null, '', '?' + params.toString().replaceAll('%2C', ',') + location.hash);
+}
+
 async function route() {
+  saveUrl();
   if (pts.length < 2) return;
   const my = ++seq;
   setSummary('Routing…');

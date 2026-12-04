@@ -12,7 +12,13 @@ graphhopper:
       custom_model_files: [ohm_horse.json]
     - name: carriage
       custom_model_files: [ohm_carriage.json]
-    # land on foot plus ferry/sea routes (#1475, #1476); rail comes later (#1474)
+    # railway=rail, tram, subway, ... only (#1474)
+    - name: train
+      custom_model_files: [ohm_train.json]
+    # route=ferry only, e.g. sailing routes (#1475)
+    - name: ship
+      custom_model_files: [ohm_ship.json]
+    # foot on land plus ferry and rail (#1476)
     - name: mixed
       custom_model_files: [ohm_mixed.json]
   profiles_ch: []
@@ -22,9 +28,13 @@ graphhopper:
     - profile: foot
     - profile: horse
     - profile: carriage
+    - profile: train
+    - profile: ship
     - profile: mixed
-  graph.encoded_values: car_access, car_average_speed, road_access, foot_access, foot_priority, foot_average_speed, road_class, road_environment, osm_way_id, ohm_start, ohm_end, ohm_ferry_speed
-  prepare.min_network_size: 200
+  graph.encoded_values: car_access, car_average_speed, road_access, foot_access, foot_priority, foot_average_speed, road_class, road_environment, osm_way_id, ohm_start, ohm_end, ohm_ferry_speed, ohm_rail_access, ohm_rail_speed
+  # parts with fewer edges are not used to snap a point. Kept low because the
+  # ship profile only has ferry ways, e.g. the Carrera de Indias is ~30 edges
+  prepare.min_network_size: 10
   prepare.subnetworks.threads: 2
   prepare.lm.threads: 2
   import.osm.ignored_highways: proposed

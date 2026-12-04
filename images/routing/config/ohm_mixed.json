@@ -1,10 +1,12 @@
 {
   "priority": [
-    { "if": "!foot_access", "multiply_by": "0" },
+    { "if": "ohm_rail_access", "multiply_by": "1" },
+    { "else_if": "!foot_access", "multiply_by": "0" },
     { "else": "", "multiply_by": "foot_priority" }
   ],
   "speed": [
     { "if": "road_environment == FERRY", "limit_to": "ohm_ferry_speed" },
+    { "else_if": "ohm_rail_access", "limit_to": "ohm_rail_speed" },
     { "else": "", "limit_to": "foot_average_speed" }
   ]
 }
