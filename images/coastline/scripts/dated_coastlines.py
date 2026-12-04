@@ -16,10 +16,14 @@ Usage:
       ids of the ways active today (w123 per line), for: osmium getid -r -i OUT_IDS
   python3 -I dated_coastlines.py check COASTLINE_PBF OUT_GEOJSONSEQ
       date issues (variant_open), same attributes as coastline_features.py issues
-  python3 -I dated_coastlines.py bubbles COASTLINE_PBF OUT_BUBBLES OUT_ISSUES
-      the land that changed: one polygon between each old and new coast, with dates
-      (kind gained = land since start_date, lost = land until end_date), and the
-      bubble_open / bubble_crossing issues
+  python3 -I dated_coastlines.py bubbles COASTLINE_PBF OUT_BUBBLES OUT_ISSUES [TODAY]
+      the land that changed, ready for the OHM time slider. The land of today comes from
+      osmcoastline; each polygon here says what to paint on top of it and when:
+        fill        land | water
+        start_date  paint from this date (empty = since always)
+        end_date    paint until this date (empty = until today)
+      kind says why: gained / lost (between an old and a new coast), island / lake
+      (a dated closed ring). Also the bubble_open / bubble_crossing issues
 
 Only the end nodes and the dates of each way are kept in memory, not the geometry.
 """
@@ -28,7 +32,7 @@ import json
 import os
 import sys
 import time
-from collections import defaultdict
+from collections import Counter, defaultdict
 
 import osmium
 
@@ -221,17 +225,18 @@ def date_text(t):
 
 class Bubble:
     """The area between a new coast and the old coast it replaced, both from node a to node b."""
-    __slots__ = ("new_ids", "old_ids", "start")
+    __slots__ = ("new_ids", "old_ids", "start", "end")
 
-    def __init__(self, new_ids, old_ids, start):
-        self.new_ids, self.old_ids, self.start = new_ids, old_ids, start
+    def __init__(self, new_ids, old_ids, start, end=MAX):
+        self.new_ids, self.old_ids, self.start, self.end = new_ids, old_ids, start, end
 
 
 def find_bubbles(lines, life, starts=None, ends=None):
     """Topology only: which ways make each bubble.
 
     A dated way N replaces something when an older way that leaves the same first node
-    ends when N starts. Then:
+    ends when N starts, or lives longer on both sides (N is a change for a while inside
+    its range, like 2008-2017 inside 1956-). Then:
     - the new side: N and the next ways with the same start date, until it meets the old side;
     - the old side: the ways active just before that date, from the same first node.
     Returns (bubbles, problems); a problem is (way id, node, message) when the sides never meet.
@@ -249,7 +254,8 @@ def find_bubbles(lines, life, starts=None, ends=None):
         if t == MIN or n.first == n.last:
             continue
         a = n.first
-        replaced = [w for w in starts.get(a, []) if w != n.id and life[w][1] == t and old_before(w, t)]
+        replaced = [w for w in starts.get(a, []) if w != n.id and old_before(w, t)
+                    and (life[w][1] == t or _inside(life[n.id], life[w]))]
         if not replaced:
             continue  # a coast that starts to exist, not a change of the coast
         # old side: node -> (position on the path, ways up to that node)
@@ -286,7 +292,11 @@ def find_bubbles(lines, life, starts=None, ends=None):
         if key in seen:
             continue
         seen.add(key)
-        bubbles.append(Bubble(new_ways, old_ways[: old_nodes[meet]], t))
+        # a change inside a longer range ends with the new side; a real replacement stays
+        # (when the new coast is replaced later, the next bubble starts from it)
+        nested = not any(life[w][1] == t for w in replaced)
+        end = life[n.id][1] if nested else MAX
+        bubbles.append(Bubble(new_ways, old_ways[: old_nodes[meet]], t, end))
     return bubbles, problems
 
 
@@ -301,7 +311,19 @@ def signed_area(pts):
     return sum(x1 * y2 - x2 * y1 for (x1, y1), (x2, y2) in zip(pts, pts[1:]))
 
 
-def bubble_feature(b, lines, life, coords):
+def paint(changed_to_land, start, end, today):
+    """What the time slider paints on top of the land of today: (fill, start, end).
+
+    The change (land or water from `start` to `end`) is compared with today:
+    - still true today: today already shows it, so paint the other state before `start`;
+    - over before today: today shows the old state, so paint the change from start to end.
+    """
+    if start <= today < end:
+        return ("water" if changed_to_land else "land"), MIN, start
+    return ("land" if changed_to_land else "water"), start, end
+
+
+def bubble_feature(b, lines, life, coords, today=MAX):
     """GeoJSON polygon of a bubble, or (None, message) when the ring crosses itself."""
     new = chain_coords(b.new_ids, coords)
     old = chain_coords(b.old_ids, coords)
@@ -314,16 +336,53 @@ def bubble_feature(b, lines, life, coords):
     # land is on the left of each way: walking the new coast then the old one back,
     # counterclockwise means the area is on the land side of the new coast
     gained = signed_area(ring) > 0
-    old_starts = [life[w][0] for w in b.old_ids]
+    fill, start, end = paint(gained, b.start, b.end, today)
     props = {
+        "fill": fill,
+        "start_date": date_text(start),
+        "end_date": date_text(end),
         "kind": "gained" if gained else "lost",
-        "start_date": date_text(b.start) if gained else ("" if MIN in old_starts else date_text(max(old_starts))),
-        "end_date": "" if gained else date_text(b.start),
         "new_way_ids": ",".join(map(str, b.new_ids[:MAX_IDS])),
         "old_way_ids": ",".join(map(str, b.old_ids[:MAX_IDS])),
         "area_km2": round(ring_area_km2([p[0] for p in ring], [p[1] for p in ring]), 6),
     }
     return {"type": "Feature", "geometry": mapping(poly), "properties": props}, None
+
+
+def dated_rings(lines, life, today):
+    """Closed coastline ways with dates: an island (or lake) that appears or goes away.
+    They replace no other coast, so they make no bubble, but the land of today has them
+    only while they exist. Returns (way id, start, end) of the rings to paint."""
+    out = []
+    for ln in lines.values():
+        if ln.first != ln.last or not ln.dated:
+            continue
+        s, e = life[ln.id]
+        if s == MIN and e == MAX:
+            continue
+        out.append((ln.id, s, e))
+    return out
+
+
+def ring_feature(wid, start, end, coords, today):
+    pts = coords.get(wid, [])
+    if len(pts) < 4:
+        return None
+    poly = Polygon(pts)
+    if not poly.is_valid:
+        return None
+    # land on the left: a counterclockwise ring is an island, a clockwise one a lake
+    island = signed_area(pts) > 0
+    fill, s, e = paint(island, start, end, today)
+    return {"type": "Feature", "geometry": mapping(poly), "properties": {
+        "fill": fill,
+        "start_date": date_text(s),
+        "end_date": date_text(e),
+        "kind": "island" if island else "lake",
+        "new_way_ids": str(wid),
+        "old_way_ids": "",
+        "area_km2": round(ring_area_km2([p[0] for p in pts], [p[1] for p in pts]), 6),
+    }}
 
 
 def way_coords(path, way_ids):
@@ -356,22 +415,28 @@ def issue_feature(type_, ways, node, lonlat, message, lines):
     }
 
 
-def cmd_bubbles(pbf, out_bubbles, out_issues):
+def cmd_bubbles(pbf, out_bubbles, out_issues, today=None):
+    today = parse_date(today) if today else datetime.date.today().timetuple()[:3]
     lines = read_lines(pbf)
     starts, ends = endpoint_index(lines)
     life = lifetimes(lines, starts, ends)
     bubbles, problems = find_bubbles(lines, life, starts, ends)
-    need = {w for b in bubbles for w in b.new_ids + b.old_ids}
+    rings = dated_rings(lines, life, today)
+    need = {w for b in bubbles for w in b.new_ids + b.old_ids} | {r[0] for r in rings}
     coords = way_coords(pbf, need)
     locs = node_locations(pbf, {p[1] for p in problems} | {lines[b.new_ids[0]].first for b in bubbles})
     feats, issues = [], []
     for b in bubbles:
-        f, msg = bubble_feature(b, lines, life, coords)
+        f, msg = bubble_feature(b, lines, life, coords, today)
         if f:
             feats.append(f)
         else:
             node = lines[b.new_ids[0]].first
             issues.append(issue_feature("bubble_crossing", b.new_ids + b.old_ids, node, locs[node], msg, lines))
+    for wid, s, e in rings:
+        f = ring_feature(wid, s, e, coords, today)
+        if f:
+            feats.append(f)
     for wid, node, msg in problems:
         if node in locs:
             issues.append(issue_feature("bubble_open", [wid], node, locs[node], msg, lines))
@@ -379,8 +444,8 @@ def cmd_bubbles(pbf, out_bubbles, out_issues):
         f.writelines(json.dumps(x) + "\n" for x in feats)
     with open(out_issues, "w") as f:
         f.writelines(json.dumps(x) + "\n" for x in issues)
-    gained = sum(1 for x in feats if x["properties"]["kind"] == "gained")
-    log(f"{len(feats)} bubbles ({gained} gained, {len(feats) - gained} lost), {len(issues)} bubble issues")
+    kinds = Counter(x["properties"]["kind"] for x in feats)
+    log(f"{len(feats)} dated land polygons {dict(kinds)}, {len(issues)} bubble issues")
 
 
 if __name__ == "__main__":
@@ -388,7 +453,7 @@ if __name__ == "__main__":
         cmd_current(*sys.argv[2:5])
     elif len(sys.argv) == 4 and sys.argv[1] == "check":
         cmd_check(*sys.argv[2:4])
-    elif len(sys.argv) == 5 and sys.argv[1] == "bubbles":
-        cmd_bubbles(*sys.argv[2:5])
+    elif len(sys.argv) in (5, 6) and sys.argv[1] == "bubbles":
+        cmd_bubbles(*sys.argv[2:6])
     else:
         sys.exit(__doc__)

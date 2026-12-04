@@ -127,7 +127,7 @@ def bubbles_of(lines, coords):
     bubbles, problems = dc.find_bubbles(ls, life)
     feats, errors = [], []
     for b in bubbles:
-        f, msg = dc.bubble_feature(b, ls, life, coords)
+        f, msg = dc.bubble_feature(b, ls, life, coords, y(2026))
         (feats.append(f) if f else errors.append(msg))
     return feats, problems, errors
 
@@ -139,7 +139,8 @@ def test_bubble_gained():
     assert problems == [] and errors == []
     assert len(feats) == 1
     p = feats[0]["properties"]
-    assert (p["kind"], p["start_date"], p["end_date"]) == ("gained", "2018", ""), p
+    # land since 2018 is in the land of today: the slider paints water before 2018
+    assert (p["kind"], p["fill"], p["start_date"], p["end_date"]) == ("gained", "water", "", "2018"), p
     assert (p["new_way_ids"], p["old_way_ids"]) == ("2", "1"), p
     assert p["area_km2"] > 0
 
@@ -149,10 +150,21 @@ def test_bubble_lost():
     coords = {1: [(0, 0), (1, 0)], 2: [(0, 0), (0.5, 0.3), (1, 0)]}
     feats, _, _ = bubbles_of([L(1, 1, 2), L(2, 1, 2, "2018")], coords)
     p = feats[0]["properties"]
-    assert (p["kind"], p["start_date"], p["end_date"]) == ("lost", "", "2018"), p
-    feats, _, _ = bubbles_of([L(1, 1, 2, "1937"), L(2, 1, 2, "2018")], coords)
+    # water since 2018: the slider paints land before 2018
+    assert (p["kind"], p["fill"], p["start_date"], p["end_date"]) == ("lost", "land", "", "2018"), p
+
+
+def test_bubble_inside_a_longer_range():
+    # 1956- coast with a change 2008-2017 between the same nodes (w202021570 / w202021571)
+    out = {1: [(0, 0), (1, 0)], 2: [(0, 0), (0.5, -0.3), (1, 0)]}
+    feats, problems, errors = bubbles_of([L(1, 1, 2, "1956"), L(2, 1, 2, "2008", "2017")], out)
+    assert problems == [] and errors == []
     p = feats[0]["properties"]
-    assert (p["start_date"], p["end_date"]) == ("1937", "2018"), p
+    assert (p["kind"], p["fill"], p["start_date"], p["end_date"]) == ("gained", "land", "2008", "2017"), p
+    inland = {1: [(0, 0), (1, 0)], 2: [(0, 0), (0.5, 0.3), (1, 0)]}
+    feats, _, _ = bubbles_of([L(1, 1, 2, "1956"), L(2, 1, 2, "2008", "2017")], inland)
+    p = feats[0]["properties"]
+    assert (p["kind"], p["fill"], p["start_date"], p["end_date"]) == ("lost", "water", "2008", "2017"), p
 
 
 def test_bubbles_in_stages():
@@ -166,9 +178,10 @@ def test_bubbles_in_stages():
              L(5, 12, 13, "2022"), L(6, 10, 12, "2025"), L(7, 13, 14)]
     feats, problems, errors = bubbles_of(lines, coords)
     assert problems == [] and errors == [], (problems, errors)
-    got = sorted((f["properties"]["start_date"], f["properties"]["kind"], f["properties"]["new_way_ids"],
-                  f["properties"]["old_way_ids"]) for f in feats)
-    assert got == [("2022", "gained", "4,5", "3"), ("2025", "gained", "6", "2,4")], got
+    got = sorted((f["properties"]["end_date"], f["properties"]["fill"], f["properties"]["kind"],
+                  f["properties"]["new_way_ids"], f["properties"]["old_way_ids"]) for f in feats)
+    # both fills are land today (the 2022 land stays after 2025): water before each date
+    assert got == [("2022", "water", "gained", "4,5", "3"), ("2025", "water", "gained", "6", "2,4")], got
 
 
 def test_no_bubble_for_a_new_coast():
@@ -176,6 +189,27 @@ def test_no_bubble_for_a_new_coast():
     coords = {1: [(0, 0), (1, 0), (1, 1), (0, 0)]}
     feats, problems, _ = bubbles_of([L(1, 1, 1, "1900")], coords)
     assert feats == [] and problems == []
+
+
+def rings_of(lines, coords):
+    ls = {ln.id: ln for ln in lines}
+    life = dc.lifetimes(ls)
+    out = [dc.ring_feature(w, s, e, coords, y(2026)) for w, s, e in dc.dated_rings(ls, life, y(2026))]
+    return [(f["properties"]["kind"], f["properties"]["fill"], f["properties"]["start_date"], f["properties"]["end_date"])
+            for f in out if f]
+
+
+def test_dated_islands():
+    ccw = [(0, 0), (1, 0), (1, 1), (0, 1), (0, 0)]
+    cw = ccw[::-1]
+    # an island that is gone: land only in its years
+    assert rings_of([L(1, 1, 1, "1900", "1950")], {1: ccw}) == [("island", "land", "1900", "1950")]
+    # a new island (land of today): water before it
+    assert rings_of([L(1, 1, 1, "1980")], {1: ccw}) == [("island", "water", "", "1980")]
+    # a lake that was filled: water only in its years
+    assert rings_of([L(1, 1, 1, "1900", "1950")], {1: cw}) == [("lake", "water", "1900", "1950")]
+    # no dates: nothing to paint
+    assert rings_of([L(1, 1, 1)], {1: ccw}) == []
 
 
 def test_bubble_open():
@@ -243,14 +277,14 @@ def test_bubbles_file():
         island(o, 0, variant=True)
         o.write(f"{tmp}/coast.osm", with_rels=False)
         subprocess.run([sys.executable, SCRIPT, "bubbles", f"{tmp}/coast.osm", f"{tmp}/b.geojsonseq",
-                        f"{tmp}/i.geojsonseq"], check=True)
+                        f"{tmp}/i.geojsonseq", "2026"], check=True)
         with open(f"{tmp}/b.geojsonseq") as f:
             feats = [json.loads(x) for x in f]
         with open(f"{tmp}/i.geojsonseq") as f:
             assert f.read() == ""
         assert len(feats) == 1 and feats[0]["geometry"]["type"] == "Polygon", feats
         p = feats[0]["properties"]
-        assert (p["kind"], p["start_date"], p["new_way_ids"], p["old_way_ids"]) == ("gained", "2018", "102", "101"), p
+        assert (p["kind"], p["fill"], p["end_date"], p["new_way_ids"], p["old_way_ids"]) == ("gained", "water", "2018", "102", "101"), p
         # the new east side bulges 0.005 deg out of a 0.01 deg side: a triangle of about 0.3 km2
         assert 0.25 < p["area_km2"] < 0.35, p
 
