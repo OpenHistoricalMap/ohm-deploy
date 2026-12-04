@@ -23,10 +23,6 @@ OSM_LAND_URL=${OSM_LAND_URL:-https://osmdata.openstreetmap.de/download/land-poly
 # OSM land closer than this to OHM land is removed, in EPSG:3857 units (about meters)
 OSM_CUT_BUFFER=${OSM_CUT_BUFFER:-200}
 
-# Dated coastlines (scripts/dated_coastlines.py): osmcoastline gets only the coast of today.
-# build_pmtiles.sh uses it by default; build.sh (the map land) only with DATED_LAND=true.
-DATED_LAND=${DATED_LAND:-false}
-
 # Publish to $AWS_S3_BUCKET/$S3_PREFIX/. Read back from $PUBLIC_URL.
 AWS_S3_BUCKET=${AWS_S3_BUCKET:-}
 S3_PREFIX=${S3_PREFIX:-coastline}

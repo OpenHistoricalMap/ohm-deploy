@@ -4,7 +4,7 @@ Builds the land polygons for the map from the OHM coastlines. Issue OpenHistoric
 
 How it works:
 
-1. Download the OHM planet and keep the `natural=coastline` ways. With `DATED_LAND=true`, keep only the coastlines of today (see Dated coastlines below).
+1. Download the OHM planet and keep the `natural=coastline` ways that exist today (see Dated coastlines below).
 2. Run [osmcoastline](https://osmcode.org/osmcoastline/) to make land polygons. Only closed rings make land.
 3. Fill the missing land with the [osmdata](https://osmdata.openstreetmap.de/data/land-polygons.html) polygons. OHM land always wins. OSM fills only where OHM has no land yet. Turn off with `OSM_FILL=false`.
 4. Upload to `$AWS_S3_BUCKET/coastline/`:
@@ -35,7 +35,7 @@ osmcoastline does not read `start_date` / `end_date`, so an old and a new coast 
 - In every year, at most one active way may leave a node and one may reach it.
 
 Commands:
-- `current`: ids of the ways active today. `build_pmtiles.sh` always gives osmcoastline only these ways; `build.sh` does it with `DATED_LAND=true`.
+- `current`: ids of the ways active today. `build.sh` and `build_pmtiles.sh` give osmcoastline only these ways.
 - `bubbles`: the `land_dated` polygons, and the `bubble_open` / `bubble_crossing` issues.
 - `check`: `variant_open` issues (two active ways at one node in the same year).
 

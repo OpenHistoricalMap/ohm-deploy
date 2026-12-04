@@ -71,7 +71,28 @@ def parse_date(value):
     m = DATE_RE.match((value or "").strip())
     if not m:
         return None
-    return (int(m.group(1)), int(m.group(2) or 1), int(m.group(3) or 1))
+    month, day = int(m.group(2) or 1), int(m.group(3) or 1)
+    if not (1 <= month <= 12 and 1 <= day <= 31):
+        return None
+    return (int(m.group(1)), month, day)
+
+
+def clean_dates(start, end):
+    """(start, end, problem). A wrong date is dropped, as if the tag was not there, and
+    `problem` says why, so the mapper can fix it. start >= end drops both."""
+    start, end = (start or "").strip(), (end or "").strip()
+    problems = []
+    for key, value in (("start_date", start), ("end_date", end)):
+        if value and parse_date(value) is None:
+            problems.append(f"{key}={value} is not a date (YYYY, YYYY-MM or YYYY-MM-DD)")
+    if start and parse_date(start) is None:
+        start = ""
+    if end and parse_date(end) is None:
+        end = ""
+    if start and end and parse_date(start) >= parse_date(end):
+        problems.append(f"start_date={start} is not before end_date={end}")
+        start = end = ""
+    return start, end, "; ".join(problems)
 
 
 def date_range(way):
@@ -93,12 +114,15 @@ def dates_cross(a, b):
 # ---------------------------------------------------------------- data
 
 class Way:
-    __slots__ = ("id", "version", "nodes", "lons", "lats", "start_date", "end_date")
+    __slots__ = ("id", "version", "nodes", "lons", "lats", "start_date", "end_date",
+                 "raw_start", "raw_end", "date_problem")
 
     def __init__(self, wid, version, nodes, lons, lats, start_date, end_date):
         self.id, self.version = wid, version
         self.nodes, self.lons, self.lats = nodes, lons, lats
-        self.start_date, self.end_date = start_date, end_date
+        # the tags as mapped, for the coastlines layer; the clean dates for the checks
+        self.raw_start, self.raw_end = start_date, end_date
+        self.start_date, self.end_date, self.date_problem = clean_dates(start_date, end_date)
 
     @property
     def first(self):
@@ -477,8 +501,8 @@ def coastline_features(ways, way_rels, starts, ends):
                 "rel_ids": ",".join(str(r) for r in sorted({r for r, _ in rels})),
                 "admin_levels": ",".join(levels),
                 "rel_count": len({r for r, _ in rels}),
-                "start_date": w.start_date,
-                "end_date": w.end_date,
+                "start_date": w.raw_start,
+                "end_date": w.raw_end,
             },
         }
 
@@ -490,6 +514,15 @@ def write_seq(path, features):
             f.write(json.dumps(feat, separators=(",", ":")) + "\n")
             n += 1
     return n
+
+
+def check_dates(ways, issues):
+    """Dates that are not dates, or a start that is not before the end. They are ignored
+    by the checks and by dated_coastlines.py, so the way acts as if it had no such tag."""
+    for w in ways.values():
+        if w.date_problem:
+            issues.add("bad_date", 2, Point(w.lons[0], w.lats[0]), [w], has_dates=True,
+                       message=f"{w.date_problem}: the date is ignored until it is fixed")
 
 
 def main(coast_pbf, boundaries_pbf, errors_path, out_dir):
@@ -513,6 +546,8 @@ def main(coast_pbf, boundaries_pbf, errors_path, out_dir):
     check_rings(ways, starts, issues)
     log("checking way shapes")
     check_way_shapes(ways, issues)
+    log("checking dates")
+    check_dates(ways, issues)
     log("checking pipeline errors")
     other = check_pipeline_errors(ways, read_pipeline_errors(errors_path), issues)
     n_issues = write_seq(f"{out_dir}/issues.geojsonseq", issues.items)

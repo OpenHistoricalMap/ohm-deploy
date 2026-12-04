@@ -103,6 +103,15 @@ def test_dates_that_cross():
     assert found == [(1, "start", y(1950), [1, 2])], found
 
 
+def test_bad_dates_are_ignored():
+    # a wrong end_date is ignored: the old way ends when the new one starts, as with no end_date
+    ls, life = life_of(L(1, 1, 2, "1937", "19xx"), L(2, 1, 2, "2018"))
+    assert life[1] == (y(1937), y(2018))
+    # start after end: both dropped, the way acts as undated
+    ls, life = life_of(L(1, 1, 2, "2020", "1990"))
+    assert life[1] == (dc.MIN, dc.MAX) and not ls[1].dated
+
+
 def test_undated_only():
     # no dates: nothing changes, every way is active, no date issue
     ls, life = life_of(L(1, 1, 2), L(2, 2, 3), L(3, 3, 1))

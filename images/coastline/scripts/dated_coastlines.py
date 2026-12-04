@@ -36,7 +36,7 @@ from shapely.geometry import Polygon, mapping
 
 # python3 -I does not put this folder on the path: coastline_features.py is next to us
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from coastline_features import MAX_IDS, parse_date, ring_area_km2  # noqa: E402
+from coastline_features import MAX_IDS, clean_dates, parse_date, ring_area_km2  # noqa: E402
 
 def log(msg):
     print(f"{time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())} [dated_coastlines.py] {msg}",
@@ -53,7 +53,8 @@ class Line:
 
     def __init__(self, wid, first, last, start_date="", end_date=""):
         self.id, self.first, self.last = wid, first, last
-        self.start_date, self.end_date = start_date or "", end_date or ""
+        # a wrong date is ignored (coastline_features.py reports it as bad_date)
+        self.start_date, self.end_date, _ = clean_dates(start_date, end_date)
 
     @property
     def dated(self):

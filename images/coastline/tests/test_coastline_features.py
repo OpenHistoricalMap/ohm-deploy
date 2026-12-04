@@ -225,7 +225,26 @@ def test_dates():
     assert cf.dates_cross(W("", ""), W("1959", "2007"))
 
 
+def test_bad_dates():
+    assert cf.parse_date("1950-13") is None
+    assert cf.parse_date("1950-02-32") is None
+    assert cf.clean_dates("1950s", "2000") == ("", "2000", "start_date=1950s is not a date (YYYY, YYYY-MM or YYYY-MM-DD)")
+    assert cf.clean_dates("2020", "1990") == ("", "", "start_date=2020 is not before end_date=1990")
+    assert cf.clean_dates("1900", "1950") == ("1900", "1950", "")
+    ways = {
+        1: cf.Way(1, 1, [1, 2], [0, 1], [0, 0], "about 1900", ""),
+        2: cf.Way(2, 1, [3, 4], [2, 3], [0, 0], "1900", "1950"),
+    }
+    assert not ways[1].start_date and ways[1].raw_start == "about 1900"
+    issues = cf.Issues()
+    cf.check_dates(ways, issues)
+    assert len(issues.items) == 1
+    p = issues.items[0]["properties"]
+    assert p["type"] == "bad_date" and p["way_ids"] == "1" and "about 1900" in p["message"], p
+
+
 if __name__ == "__main__":
     test_dates()
+    test_bad_dates()
     test_all()
     print("ok")
