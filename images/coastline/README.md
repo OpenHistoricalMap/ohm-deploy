@@ -13,8 +13,9 @@ A coastline can change over time (a port is filled, a beach erodes). Mappers dra
    - Keep only the coast of today (`dated_coastlines.py current`). Loose open pieces under `MAIN_CHAIN_KM` (default 50 km) with an end that nothing can close, like a river bank, are left out: osmcoastline would close them with a straight line and make false land. Set `MAIN_CHAIN_KM=0` to keep them (for example in a small test extract, where the coast is cut).
    - osmcoastline makes the land polygons.
    - Fill the land that OHM does not have yet with OSM land (`OSM_FILL=false` turns it off).
-   - Upload the zip to S3. It stops if the land drops more than `MAX_DROP_PCT` (20%) from the last run; `FORCE=true` skips this check.
-2. **Tiler** (`load.sh`, with `LOAD_TILER_DB=true`): load the zip into `land_polygons` in the tiler DB.
+   - Build the land that changed over time (`dated_coastlines.py bubbles`) into `land-dated.geojsonseq.gz`.
+   - Upload both to S3. It stops if the land drops more than `MAX_DROP_PCT` (20%) from the last run; `FORCE=true` skips this check.
+2. **Tiler** (`load.sh`, with `LOAD_TILER_DB=true`): load the zip into `land_polygons` in the tiler DB. `land-dated.geojsonseq.gz` is only published for now, it is not loaded.
 3. **Editor data** (`build_pmtiles.sh`, with `BUILD_PMTILES=true`): build `coastline-ohm.pmtiles` and `coastline-issues.json`. If it fails, the land is published anyway.
 
 ## Dates

@@ -31,6 +31,8 @@ PUBLIC_URL=${PUBLIC_URL:-$PLANET_DOWNLOAD_URL/$S3_PREFIX}
 ZIP_NAME=land-polygons-split-3857.zip
 META_NAME=land-polygons-split-3857.json
 ERRORS_NAME=coastline-errors.zip
+# land that changed over time (dated_coastlines.py bubbles), for the OHM time slider
+DATED_NAME=land-dated.geojsonseq.gz
 
 log() { echo "$(date -u +%Y-%m-%dT%H:%M:%SZ) [$(basename "$0")] $*"; }
 
