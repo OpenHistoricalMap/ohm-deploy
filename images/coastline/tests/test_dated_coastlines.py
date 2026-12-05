@@ -216,7 +216,15 @@ def test_bubble_open():
     # the new coast leaves the old one but ends somewhere else
     coords = {1: [(0, 0), (1, 0)], 2: [(0, 0), (1, -1)]}
     feats, problems, _ = bubbles_of([L(1, 1, 2, "1937", "2018"), L(2, 1, 3, "2018")], coords)
-    assert feats == [] and [p[:2] for p in problems] == [(2, 1)], problems
+    # reported at the end of the new coast, where it should join the old one
+    assert feats == [] and [p[:2] for p in problems] == [(2, 3)], problems
+
+
+def test_new_coast_from_nowhere():
+    # a dated coast that touches no other way at its start; the next way of its chain is fine
+    ls = [L(1, 1, 2), L(2, 5, 6, "1928"), L(3, 6, 7, "1928")]
+    feats, problems, _ = bubbles_of(ls, {1: [(0, 0), (1, 0)], 2: [(0, 1), (1, 1)], 3: [(1, 1), (2, 1)]})
+    assert feats == [] and [p[:2] for p in problems] == [(2, 5)], problems
 
 
 def test_bubble_crossing():
@@ -224,6 +232,30 @@ def test_bubble_crossing():
     coords = {1: [(0, 0), (1, 0)], 2: [(0, 0), (0.3, -0.2), (0.6, 0.2), (1, 0)]}
     feats, _, errors = bubbles_of([L(1, 1, 2, "1937"), L(2, 1, 2, "2018")], coords)
     assert feats == [] and len(errors) == 1 and "cross" in errors[0], errors
+
+
+# ---------------------------------------------------------------- loose pieces
+
+def test_loose_pieces():
+    km = 1 / 111.32  # about 1 km in degrees at the equator
+    lines = {
+        # a long open coast (about 100 km) with a 5 km gap in the middle: stays
+        1: L(1, 1, 2), 2: L(2, 3, 4),
+        # a river bank of 20 km (its ends are too far apart to close), far away: left out
+        3: L(3, 5, 6),
+        # a small closed island (one way): stays
+        4: L(4, 7, 7),
+    }
+    loc = {1: (0, 0), 2: (50 * km, 0), 3: (55 * km, 0), 4: (100 * km, 0),
+           5: (0, 5), 6: (20 * km, 5), 7: (3, 3)}
+    assert dc.loose_ids(lines, [1, 2, 3, 4], loc, min_km=50) == {3}
+    # without the gap link the two halves (50 km and 45 km) are short too
+    assert dc.loose_ids(lines, [1, 2, 3, 4], loc, min_km=50, gap_m=1000) == {1, 2, 3}
+    assert dc.loose_ids(lines, [1, 2, 3, 4], loc, min_km=0) == set()
+    # a small island with a 100 m gap: osmcoastline can close it, it stays
+    lines2 = {5: L(5, 10, 11), 6: L(6, 12, 13)}
+    loc2 = {10: (0, 0), 11: (2 * km, 2 * km), 12: (2 * km + 0.0009, 2 * km), 13: (0.0009, 0)}
+    assert dc.loose_ids(lines2, [5, 6], loc2, min_km=50) == set()
 
 
 # ---------------------------------------------------------------- files and osmcoastline
@@ -287,6 +319,24 @@ def test_bubbles_file():
         assert (p["kind"], p["fill"], p["end_date"], p["new_way_ids"], p["old_way_ids"]) == ("gained", "water", "2018", "102", "101"), p
         # the new east side bulges 0.005 deg out of a 0.01 deg side: a triangle of about 0.3 km2
         assert 0.25 < p["area_km2"] < 0.35, p
+
+
+def test_bubble_ends_in_the_middle_of_a_way():
+    with tempfile.TemporaryDirectory() as tmp:
+        o = Osm()
+        a, m, b = o.node(0, 0), o.node(0.01, 0), o.node(0.02, 0)
+        o.way(1, [a, m, b], end_date="1928")
+        # the new coast leaves a and stops on m, in the middle of way 1
+        o.way(2, [a, o.node(0.005, -0.005), m], start_date="1928")
+        o.write(f"{tmp}/coast.osm", with_rels=False)
+        subprocess.run([sys.executable, SCRIPT, "bubbles", f"{tmp}/coast.osm", f"{tmp}/b.geojsonseq",
+                        f"{tmp}/i.geojsonseq", "2026"], check=True)
+        with open(f"{tmp}/i.geojsonseq") as f:
+            issues = [json.loads(x)["properties"] for x in f]
+        assert len(issues) == 1, issues
+        p = issues[0]
+        assert p["type"] == "bubble_open" and p["way_ids"] == "1,2" and p["node_ids"] == str(m), p
+        assert "split w1" in p["message"], p
 
 
 def test_check_file():

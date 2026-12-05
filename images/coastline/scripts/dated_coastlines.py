@@ -13,7 +13,8 @@ with the same rules as the coastline editor (coastline-editor/src/osm/validate.t
 
 Usage:
   python3 -I dated_coastlines.py current COASTLINE_PBF OUT_IDS [TODAY]
-      ids of the ways active today (w123 per line), for: osmium getid -r -i OUT_IDS
+      ids of the ways active today (w123 per line), for: osmium getid -r -i OUT_IDS.
+      Short open pieces (see MAIN_CHAIN_KM) are left out
   python3 -I dated_coastlines.py check COASTLINE_PBF OUT_GEOJSONSEQ
       date issues (variant_open), same attributes as coastline_features.py issues
   python3 -I dated_coastlines.py bubbles COASTLINE_PBF OUT_BUBBLES OUT_ISSUES [TODAY]
@@ -29,6 +30,7 @@ Only the end nodes and the dates of each way are kept in memory, not the geometr
 """
 import datetime
 import json
+import math
 import os
 import sys
 import time
@@ -40,7 +42,11 @@ from shapely.geometry import Polygon, mapping
 
 # python3 -I does not put this folder on the path: coastline_features.py is next to us
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from coastline_features import MAX_IDS, clean_dates, parse_date, ring_area_km2  # noqa: E402
+from coastline_features import GAP_MAX_M, MAX_IDS, clean_dates, haversine_m, parse_date, ring_area_km2  # noqa: E402
+
+# open pieces of coast shorter than this (from end to end, gaps of GAP_MAX_M included) are
+# left out of osmcoastline: river banks and loose bits make no land, only errors
+MAIN_CHAIN_KM = float(os.environ.get("MAIN_CHAIN_KM", "50"))
 
 def log(msg):
     print(f"{time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())} [dated_coastlines.py] {msg}",
@@ -189,14 +195,84 @@ def conflict_issues(lines, conflicts, locations):
     return feats
 
 
+def loose_ids(lines, ids, locations, min_km=MAIN_CHAIN_KM, gap_m=GAP_MAX_M):
+    """Ids of the ways on short open pieces: river banks and loose bits.
+
+    Ways are joined at their end nodes and across gaps up to gap_m (osmcoastline may close
+    those). A piece is loose when it has an open end and its end nodes fit in a box whose
+    diagonal is shorter than min_km. Closed rings (islands) always stay.
+    """
+    if min_km <= 0 or not ids:
+        return set()
+    parent = {i: i for i in ids}
+
+    def find(i):
+        while parent[i] != i:
+            parent[i] = parent[parent[i]]
+            i = parent[i]
+        return i
+
+    def union(a, b):
+        ra, rb = find(a), find(b)
+        if ra != rb:
+            parent[ra] = rb
+
+    by_node = defaultdict(list)
+    balance = Counter()  # starts - ends at each node: not 0 is an open end
+    for i in ids:
+        ln = lines[i]
+        by_node[ln.first].append(i)
+        by_node[ln.last].append(i)
+        balance[ln.first] += 1
+        balance[ln.last] -= 1
+    for ws in by_node.values():
+        for w in ws[1:]:
+            union(ws[0], w)
+    # open ends closer than gap_m: same piece (a grid of about gap_m cells)
+    open_nodes = [n for n, b in balance.items() if b != 0 and n in locations]
+    paired = set()  # open ends with another open end within gap_m: osmcoastline may close them
+    cell = gap_m / 111_320
+    grid = defaultdict(list)
+    for n in open_nodes:
+        lon, lat = locations[n]
+        grid[(int(lon // cell), int(lat // cell))].append(n)
+    for n in open_nodes:
+        lon, lat = locations[n]
+        cx, cy = int(lon // cell), int(lat // cell)
+        # a cell is narrower than gap_m in longitude away from the equator
+        reach = int(math.ceil(1 / max(math.cos(math.radians(lat)), 0.05)))
+        for dx in range(-reach, reach + 1):
+            for dy in (-1, 0, 1):
+                for m in grid.get((cx + dx, cy + dy), ()):
+                    if m != n and haversine_m(lon, lat, *locations[m]) <= gap_m:
+                        union(by_node[n][0], by_node[m][0])
+                        paired.add(n)
+    # box and open ends of each piece
+    box, is_open = {}, set()
+    for n, ws in by_node.items():
+        r = find(ws[0])
+        if balance[n] != 0 and n not in paired:
+            is_open.add(r)
+        if n not in locations:
+            continue
+        lon, lat = locations[n]
+        b = box.get(r)
+        box[r] = (lon, lat, lon, lat) if b is None else (min(b[0], lon), min(b[1], lat), max(b[2], lon), max(b[3], lat))
+    loose_roots = {r for r in is_open if r in box and haversine_m(*box[r]) < min_km * 1000}
+    return {i for i in ids if find(i) in loose_roots}
+
+
 def cmd_current(pbf, out_ids, today=None):
     today = parse_date(today) if today else datetime.date.today().timetuple()[:3]
     lines = read_lines(pbf)
     life = lifetimes(lines)
     ids = active_ids(lines, life, today)
+    locations = node_locations(pbf, {n for i in ids for n in (lines[i].first, lines[i].last)})
+    loose = loose_ids(lines, ids, locations)
     with open(out_ids, "w") as f:
-        f.write("".join(f"w{i}\n" for i in ids))
-    log(f"{len(ids)} of {len(lines)} coastline ways are active on {today[0]:04d}-{today[1]:02d}-{today[2]:02d}")
+        f.write("".join(f"w{i}\n" for i in ids if i not in loose))
+    log(f"{len(ids)} of {len(lines)} coastline ways are active on {today[0]:04d}-{today[1]:02d}-{today[2]:02d}, "
+        f"{len(loose)} left out on loose pieces under {MAIN_CHAIN_KM:g} km")
 
 
 def cmd_check(pbf, out_path):
@@ -257,7 +333,12 @@ def find_bubbles(lines, life, starts=None, ends=None):
         replaced = [w for w in starts.get(a, []) if w != n.id and old_before(w, t)
                     and (life[w][1] == t or _inside(life[n.id], life[w]))]
         if not replaced:
-            continue  # a coast that starts to exist, not a change of the coast
+            # a coast that starts to exist, not a change of the coast. Fine when it goes on
+            # from another way; alone at its first node it is a new coast that touches nothing
+            if not [w for w in starts.get(a, []) + ends.get(a, []) if w != n.id]:
+                problems.append((n.id, a, "the new coast starts from no other coast: "
+                                          "start it on a node of the old coast"))
+            continue
         # old side: node -> (position on the path, ways up to that node)
         old_nodes, old_ways, cur, used = {a: 0}, [], a, set()
         while len(old_ways) < MAX_PATH:
@@ -285,8 +366,9 @@ def find_bubbles(lines, life, starts=None, ends=None):
                 meet = cur
                 break
         if meet is None:
-            problems.append((n.id, a, "the new coast does not come back to the old one: "
-                                      "join its end to the old coast, or add start_date / end_date"))
+            # at the end of the new coast, where it should join the old one
+            problems.append((n.id, cur, "the new coast does not come back to the old one: "
+                                        "join its end to the old coast, or add start_date / end_date"))
             continue
         key = (frozenset(new_ways), frozenset(old_ways[: old_nodes[meet]]))
         if key in seen:
@@ -395,6 +477,18 @@ def way_coords(path, way_ids):
     return {w: [loc[n] for n in r if n in loc] for w, r in refs.items()}
 
 
+def middle_ways(path, nodes):
+    """node -> id of a way that has the node in its middle (not as an end), one pass."""
+    out = {}
+    if not nodes:
+        return out
+    for w in osmium.FileProcessor(path, osmium.osm.WAY):
+        for nd in list(w.nodes)[1:-1]:
+            if nd.ref in nodes and nd.ref not in out:
+                out[nd.ref] = w.id
+    return out
+
+
 def issue_feature(type_, ways, node, lonlat, message, lines):
     ids = sorted(ways)
     return {
@@ -437,9 +531,16 @@ def cmd_bubbles(pbf, out_bubbles, out_issues, today=None):
         f = ring_feature(wid, s, e, coords, today)
         if f:
             feats.append(f)
+    # a new coast often stops on a node in the middle of the old way: say which one to split
+    middle = middle_ways(pbf, {p[1] for p in problems})
     for wid, node, msg in problems:
-        if node in locs:
-            issues.append(issue_feature("bubble_open", [wid], node, locs[node], msg, lines))
+        if node not in locs:
+            continue
+        ways = [wid]
+        if node in middle and middle[node] != wid:
+            ways.append(middle[node])
+            msg = f"the new coast touches w{middle[node]} in its middle: split w{middle[node]} at this node"
+        issues.append(issue_feature("bubble_open", ways, node, locs[node], msg, lines))
     with open(out_bubbles, "w") as f:
         f.writelines(json.dumps(x) + "\n" for x in feats)
     with open(out_issues, "w") as f:
