@@ -456,6 +456,9 @@ osm-seed:
         SET_DATE_AT_NAME: true
         BACKUP_CLOUD_FOLDER: database/tm-db
         BACKUP_CLOUD_FILE: ohm-tm-db
+        # Clean up backups options
+        CLEANUP_BACKUPS: true
+        RETENTION_DAYS: '30'
         # --- Upload to S3
         CLOUDPROVIDER: aws
         AWS_S3_BUCKET: {{WEB_DB_BACKUP_S3_BUCKET}}
@@ -468,11 +471,11 @@ osm-seed:
         key: "nodegroup_type"
         values: ["downstream"]
     - name: osmcha-db
-      enabled: false
+      enabled: true
       serviceAccount:
         enabled: false
         name: ohm-s3-database-backup-access-production
-      schedule: '0 0 * * *'
+      schedule: '0 2 * * *'
       env:
         # --- Settings
         # backup/restore
@@ -481,6 +484,34 @@ osm-seed:
         SET_DATE_AT_NAME: 'true'
         BACKUP_CLOUD_FOLDER: database/osmcha-db
         BACKUP_CLOUD_FILE: osmseed-osmcha-db
+        # Clean up backups options
+        CLEANUP_BACKUPS: true
+        RETENTION_DAYS: '30'
+        # --- Upload to S3
+        CLOUDPROVIDER: aws
+        AWS_S3_BUCKET: {{WEB_DB_BACKUP_S3_BUCKET}}
+        AWS_ACCESS_KEY_ID: {{AWS_KEY}}
+        AWS_SECRET_ACCESS_KEY: {{AWS_KEY_SECRET}}
+      resources: {}
+      nodeSelector: {}
+      nodeAffinity:
+        enabled: true
+        key: "nodegroup_type"
+        values: ["downstream"]
+    - name: maproulette-db
+      enabled: true
+      serviceAccount:
+        enabled: false
+        name: ohm-s3-database-backup-access-production
+      schedule: '0 3 * * *'
+      env:
+        # --- Settings
+        # backup/restore
+        DB_ACTION: backup
+        # Naming backup files
+        SET_DATE_AT_NAME: 'true'
+        BACKUP_CLOUD_FOLDER: database/maproulette-db
+        BACKUP_CLOUD_FILE: ohm-maproulette-db
         # Clean up backups options
         CLEANUP_BACKUPS: true
         RETENTION_DAYS: '30'
