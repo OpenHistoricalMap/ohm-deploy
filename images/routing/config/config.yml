@@ -12,6 +12,15 @@ graphhopper:
       custom_model_files: [ohm_horse.json]
     - name: carriage
       custom_model_files: [ohm_carriage.json]
+    # railway=rail, tram, subway, ... only (#1474)
+    - name: train
+      custom_model_files: [ohm_train.json]
+    # route=ferry only, e.g. sailing routes (#1475)
+    - name: ship
+      custom_model_files: [ohm_ship.json]
+    # foot on land plus ferry and rail (#1476)
+    - name: mixed
+      custom_model_files: [ohm_mixed.json]
   profiles_ch: []
   # LM keeps per-request custom models (the date filter) fast
   profiles_lm:
@@ -19,13 +28,19 @@ graphhopper:
     - profile: foot
     - profile: horse
     - profile: carriage
-  graph.encoded_values: car_access, car_average_speed, road_access, foot_access, foot_priority, foot_average_speed, road_class, road_environment, osm_way_id, ohm_start, ohm_end
-  prepare.min_network_size: 200
+    - profile: train
+    - profile: ship
+    - profile: mixed
+  graph.encoded_values: car_access, car_average_speed, road_access, foot_access, foot_priority, foot_average_speed, road_class, road_environment, osm_way_id, ohm_start, ohm_end, ohm_ferry_speed, ohm_rail_access, ohm_rail_speed
+  # parts with fewer edges are not used to snap a point. Kept low because the
+  # ship profile only has ferry ways, e.g. the Carrera de Indias is ~30 edges
+  prepare.min_network_size: 10
   prepare.subnetworks.threads: 2
   prepare.lm.threads: 2
   import.osm.ignored_highways: proposed
   routing.snap_preventions_default: tunnel, bridge, ferry
-  routing.non_ch.max_waypoint_distance: 1000000
+  # sea routes cross oceans, e.g. Sevilla - La Habana is ~7500 km
+  routing.non_ch.max_waypoint_distance: 20000000
   # the API is public and takes any custom_model, so cap the work per request
   routing.max_visited_nodes: 1500000
   graph.dataaccess.default_type: RAM_STORE

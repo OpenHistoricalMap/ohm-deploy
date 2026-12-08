@@ -1,15 +1,49 @@
 # routing
 
-GraphHopper with an OHM plugin that stores `start_date`/`end_date` of each way, so routes only use ways that existed on the requested date. Issues #506 and #695.
+GraphHopper with an OHM plugin. Routes only use ways that existed on the requested date (#506, #695).
 
-- `src/` the plugin: `OhmDate` (date conversion, same as the tiler), `OhmDateParser` (stores `ohm_start`/`ohm_end`), `OhmImportRegistry` (registers them).
-- `test/` checks `OhmDate` against the tiler conversion. It runs in the Docker build.
-- `config/` GraphHopper config and the `car`, `foot`, `horse` and `carriage` profiles.
-- `scripts/start.sh` starts the server from the current graph, or builds one first if there is none for this image version.
-- `scripts/update.sh` runs from a CronJob: applies replication diffs to the planet, builds a new graph and does a rolling restart of the server.
-- `web/` test page: pick A and B on the map and a date. Served from the same image.
+## Profiles
 
-The volume keeps the planet and the graphs:
+| Profile | Uses | Issue |
+|---|---|---|
+| `car`, `foot`, `horse`, `carriage` | roads and paths, plus ferries (except car) | #506 |
+| `train` | railways only | #1474 |
+| `ship` | ferries (`route=ferry`) only | #1475 |
+| `mixed` | foot + ferry + train | #1476 |
+
+## Files
+
+- `src/` the plugin, copied into GraphHopper's `core` module by the Dockerfile:
+  - `OhmDate`, `OhmDateParser`: `start_date`/`end_date` → `ohm_start`/`ohm_end`
+  - `OhmFerrySpeedParser`: ferry speed → `ohm_ferry_speed`
+  - `OhmRailParser`: rail access and speed → `ohm_rail_access`/`ohm_rail_speed`
+  - `OhmImportRegistry`: registers them
+- `test/` checks `OhmDate` against the tiler. It runs in the Docker build.
+- `config/` GraphHopper config and one JSON file per profile.
+- `scripts/start.sh` starts the server. If there is no graph for this image version, it builds one first.
+- `scripts/update.sh` runs from a CronJob. It applies replication diffs, builds a new graph and restarts the server.
+- `web/` test page: pick A, B, a profile and a date. The URL keeps them, so you can share a route.
+
+## Ferries
+
+- Speed = way length / `duration` tag. A 25 day crossing takes 25 days.
+- `oneway=yes` blocks the other direction.
+- Split sea ways longer than ~1800 km, and split the `duration` too. GraphHopper stores at most ~2147 km per edge.
+- The test page sends `snap_preventions: []` for `ship`, so a point can start on a ferry line.
+
+## Railways
+
+- GraphHopper drops railways on import. The Dockerfile patches `OSMParsers.acceptWay` to keep `rail`, `narrow_gauge`, `light_rail`, `subway`, `tram`, `monorail`, `funicular` and `preserved`.
+- Speed = 70% of `maxspeed`, or a default per railway type.
+- `oneway=yes` blocks the other direction.
+
+## Connections in `mixed`
+
+Foot, ferry and train only connect where the ways share a node. A ferry needs a street or path on its end node at each port. A railway needs a street at a level crossing or station. Without that, `mixed` gives "Connection between locations not found".
+
+`prepare.min_network_size` is 10 (GraphHopper uses 200). With 200, the `ship` network is too small and gets removed.
+
+## Graphs
 
 ```
 /data/planet.osm.pbf
@@ -17,11 +51,11 @@ The volume keeps the planet and the graphs:
 /data/graphs/current -> <version>-<timestamp>
 ```
 
-`<version>` is a hash of `config/`, `src/` and the GraphHopper version. A graph only loads with the same profiles and encoded values, so after a change the server builds a new graph on start.
+`<version>` is a hash of `config/`, `src/` and the GraphHopper version. After a change to any of them, the server builds a new graph on start.
 
 Manifests: `ohm/templates/routing/`. Values: `ohmRouting` in `values.*.template.yaml`.
 
-Request:
+## Request
 
 ```bash
 curl https://routing.ohmstaging.org/route -H 'Content-Type: application/json' -d '{

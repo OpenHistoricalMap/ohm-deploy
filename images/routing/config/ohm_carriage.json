@@ -3,6 +3,7 @@
     { "if": "!car_access", "multiply_by": "0" }
   ],
   "speed": [
-    { "if": "true", "limit_to": "8" }
+    { "if": "road_environment == FERRY", "limit_to": "ohm_ferry_speed" },
+    { "else": "", "limit_to": "8" }
   ]
 }

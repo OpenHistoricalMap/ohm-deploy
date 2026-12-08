@@ -1,0 +1,8 @@
+{
+  "priority": [
+    { "if": "road_environment != FERRY", "multiply_by": "0" }
+  ],
+  "speed": [
+    { "if": "true", "limit_to": "ohm_ferry_speed" }
+  ]
+}
