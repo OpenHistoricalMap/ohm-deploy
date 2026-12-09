@@ -31,6 +31,8 @@ PUBLIC_URL=${PUBLIC_URL:-$PLANET_DOWNLOAD_URL/$S3_PREFIX}
 ZIP_NAME=land-polygons-split-3857.zip
 META_NAME=land-polygons-split-3857.json
 ERRORS_NAME=coastline-errors.zip
+# land that changed over time (dated_coastlines.py bubbles), for the OHM time slider
+DATED_NAME=land-dated.geojsonseq.gz
 
 log() { echo "$(date -u +%Y-%m-%dT%H:%M:%SZ) [$(basename "$0")] $*"; }
 
@@ -68,4 +70,13 @@ pg_url() {
 
 pg_ogr() {
   echo "PG:dbname='$POSTGRES_DB' host='$POSTGRES_HOST' port='${POSTGRES_PORT:-5432}' user='$POSTGRES_USER' password='$POSTGRES_PASSWORD'"
+}
+
+# current_coastlines IN_PBF OUT_PBF: keep the coastline ways active today (dates resolved
+# by dated_coastlines.py), with their nodes. osmcoastline does not read dates.
+current_coastlines() {
+  local ids="$2.ids.txt"
+  python3 -I "$APP_DIR/scripts/dated_coastlines.py" current "$1" "$ids"
+  osmium getid -r "$1" -i "$ids" -o "$2" --overwrite
+  rm -f "$ids"
 }

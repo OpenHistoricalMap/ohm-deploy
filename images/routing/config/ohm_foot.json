@@ -4,6 +4,7 @@
     { "else": "", "multiply_by": "foot_priority" }
   ],
   "speed": [
-    { "if": "true", "limit_to": "foot_average_speed" }
+    { "if": "road_environment == FERRY", "limit_to": "ohm_ferry_speed" },
+    { "else": "", "limit_to": "foot_average_speed" }
   ]
 }

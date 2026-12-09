@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Build land-polygons-split-3857.zip from the OHM coastlines and publish it.
 # Same format as https://osmdata.openstreetmap.de/download/land-polygons-split-3857.zip,
-# so the tiler loads it the same way. Also publishes the osmcoastline errors as GeoJSON.
+# so the tiler loads it the same way. Also publishes the osmcoastline errors as GeoJSON
+# and the land that changed over time ($DATED_NAME, for the OHM time slider).
 #
 # Steps: planet -> natural=coastline ways -> osmcoastline -> OSM fill -> checks -> zip -> S3
 set -euo pipefail
@@ -21,6 +22,16 @@ fi
 
 log "filtering natural=coastline"
 osmium tags-filter "$PLANET_FILE" w/natural=coastline -o "$work/coastline.osm.pbf" --overwrite
+# the land that changed over time needs every coastline, so before the coast of today
+log "building the land that changed over time (dated_coastlines.py bubbles)"
+python3 -I "$APP_DIR/scripts/dated_coastlines.py" bubbles "$work/coastline.osm.pbf" \
+  "$work/land_dated.geojsonseq" "$work/bubble_issues.geojsonseq"
+land_dated=$(wc -l < "$work/land_dated.geojsonseq" | tr -d ' ')
+gzip -c "$work/land_dated.geojsonseq" > "$OUT_DIR/$DATED_NAME.tmp"
+mv "$OUT_DIR/$DATED_NAME.tmp" "$OUT_DIR/$DATED_NAME"
+log "keeping the coastlines of today (dated_coastlines.py)"
+current_coastlines "$work/coastline.osm.pbf" "$work/coastline-current.osm.pbf"
+mv "$work/coastline-current.osm.pbf" "$work/coastline.osm.pbf"
 
 # Exit codes: 0 ok, 1 warnings, 2 errors (output still usable), 3 fatal
 log "running osmcoastline"
@@ -97,13 +108,14 @@ jq -n \
   --argjson osm_fill "$([ "$OSM_FILL" = "true" ] && echo true || echo false)" \
   --argjson points "${error_points:-0}" \
   --argjson lines "${error_lines:-0}" \
+  --argjson dated "${land_dated:-0}" \
   '{created: $created, planet: $planet, osmcoastline_rc: $rc,
     land_polygons: $land, osm_fill: $osm_fill, total_polygons: $total,
-    error_points: $points, error_lines: $lines}' > "$OUT_DIR/$META_NAME"
+    error_points: $points, error_lines: $lines, land_dated: $dated}' > "$OUT_DIR/$META_NAME"
 cat "$OUT_DIR/$META_NAME"
 
 if [ -n "$AWS_S3_BUCKET" ]; then
-  for f in "$ZIP_NAME" "$ERRORS_NAME" "$META_NAME"; do
+  for f in "$ZIP_NAME" "$ERRORS_NAME" "$DATED_NAME" "$META_NAME"; do
     log "uploading $f to $AWS_S3_BUCKET/$S3_PREFIX/"
     aws s3 cp "$OUT_DIR/$f" "$AWS_S3_BUCKET/$S3_PREFIX/$f" --acl public-read
   done

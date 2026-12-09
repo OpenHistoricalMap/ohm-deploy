@@ -7,20 +7,24 @@ COPY src/ /build/src/
 COPY test/ /build/test/
 RUN javac -d /build/test-out /build/src/org/openhistoricalmap/routing/OhmDate.java /build/test/OhmDateTest.java \
  && java -cp /build/test-out OhmDateTest \
- && mkdir -p /gh/web-bundle/src/main/java/org/openhistoricalmap \
- && cp -r /build/src/org/openhistoricalmap/routing /gh/web-bundle/src/main/java/org/openhistoricalmap/
+ && mkdir -p /gh/core/src/main/java/org/openhistoricalmap \
+ && cp -r /build/src/org/openhistoricalmap/routing /gh/core/src/main/java/org/openhistoricalmap/
 WORKDIR /gh
 # Register the OHM encoded values. There is no config hook for this, so patch the
 # one place where the server creates GraphHopper, and fail if the patch did nothing.
 RUN F=web-bundle/src/main/java/com/graphhopper/http/GraphHopperManaged.java \
  && sed -i 's|^        graphHopper.init(configuration);|        graphHopper.setImportRegistry(new org.openhistoricalmap.routing.OhmImportRegistry());\n        graphHopper.init(configuration);|' $F \
  && grep -q OhmImportRegistry $F
+# GraphHopper drops railway ways on import. Keep the ones OhmRailParser routes on (#1474).
+RUN F=core/src/main/java/com/graphhopper/routing/util/OSMParsers.java \
+ && sed -i 's|^    public boolean acceptWay(ReaderWay way) {|&\n        if (org.openhistoricalmap.routing.OhmRailParser.isRail(way)) return true;|' $F \
+ && grep -q OhmRailParser $F
 RUN mvn -q -B -DskipTests -pl web -am package \
  && cp "$(ls web/target/graphhopper-web-*.jar | grep -v -e sources -e javadoc | head -1)" /graphhopper.jar
 # A graph only loads with the same profiles and encoded values it was built with,
 # so tag graphs with a hash of everything that changes them
 COPY config/ /build/config/
-RUN cat /build/config/* web-bundle/src/main/java/org/openhistoricalmap/routing/*.java \
+RUN cat /build/config/* core/src/main/java/org/openhistoricalmap/routing/*.java \
     | { cat; echo "${GRAPHHOPPER_VERSION}"; } | sha256sum | cut -c1-12 > /graph-version
 
 # noble = Ubuntu 24.04 (Python 3.12), which has osmium wheels

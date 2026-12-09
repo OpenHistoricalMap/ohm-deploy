@@ -12,6 +12,7 @@ Dates are only used to classify overlaps, never to filter ways.
 """
 import json
 import math
+import os
 import re
 import sys
 import time
@@ -24,6 +25,9 @@ import shapely
 from shapely.geometry import LineString, Point, Polygon, mapping, shape
 
 GAP_MAX_M = 10_000
+# gaps and open ends on a piece shorter than this (ways joined by nodes and gaps) get
+# priority 4: rivers and loose pieces, not the coast of a continent or a big island
+MAIN_CHAIN_KM = float(os.environ.get("MAIN_CHAIN_KM", "50"))
 DUPLICATE_RATIO = 0.8
 TINY_WAY_M = 1.0
 MAX_IDS = 100  # ids kept in way_ids, way_count has the real number
@@ -71,7 +75,28 @@ def parse_date(value):
     m = DATE_RE.match((value or "").strip())
     if not m:
         return None
-    return (int(m.group(1)), int(m.group(2) or 1), int(m.group(3) or 1))
+    month, day = int(m.group(2) or 1), int(m.group(3) or 1)
+    if not (1 <= month <= 12 and 1 <= day <= 31):
+        return None
+    return (int(m.group(1)), month, day)
+
+
+def clean_dates(start, end):
+    """(start, end, problem). A wrong date is dropped, as if the tag was not there, and
+    `problem` says why, so the mapper can fix it. start >= end drops both."""
+    start, end = (start or "").strip(), (end or "").strip()
+    problems = []
+    for key, value in (("start_date", start), ("end_date", end)):
+        if value and parse_date(value) is None:
+            problems.append(f"{key}={value} is not a date (YYYY, YYYY-MM or YYYY-MM-DD)")
+    if start and parse_date(start) is None:
+        start = ""
+    if end and parse_date(end) is None:
+        end = ""
+    if start and end and parse_date(start) >= parse_date(end):
+        problems.append(f"start_date={start} is not before end_date={end}")
+        start = end = ""
+    return start, end, "; ".join(problems)
 
 
 def date_range(way):
@@ -93,12 +118,15 @@ def dates_cross(a, b):
 # ---------------------------------------------------------------- data
 
 class Way:
-    __slots__ = ("id", "version", "nodes", "lons", "lats", "start_date", "end_date")
+    __slots__ = ("id", "version", "nodes", "lons", "lats", "start_date", "end_date",
+                 "raw_start", "raw_end", "date_problem")
 
     def __init__(self, wid, version, nodes, lons, lats, start_date, end_date):
         self.id, self.version = wid, version
         self.nodes, self.lons, self.lats = nodes, lons, lats
-        self.start_date, self.end_date = start_date, end_date
+        # the tags as mapped, for the coastlines layer; the clean dates for the checks
+        self.raw_start, self.raw_end = start_date, end_date
+        self.start_date, self.end_date, self.date_problem = clean_dates(start_date, end_date)
 
     @property
     def first(self):
@@ -234,8 +262,38 @@ def gap_class(d):
     return "1-10km", 3
 
 
-def check_gaps(ends_list, issues):
-    """Pair each open end with the nearest other open end within GAP_MAX_M, each end once."""
+def piece_lengths_km(ways, starts, ends, links):
+    """Length of the piece each way is on: ways joined at their end nodes and by the gap links."""
+    parent = {i: i for i in ways}
+
+    def find(i):
+        while parent[i] != i:
+            parent[i] = parent[parent[i]]
+            i = parent[i]
+        return i
+
+    def union(a, b):
+        ra, rb = find(a), find(b)
+        if ra != rb:
+            parent[ra] = rb
+
+    for index in (starts, ends):
+        for node, ids in index.items():
+            touching = set(ids) | set(starts.get(node, ())) | set(ends.get(node, ()))
+            first = next(iter(touching))
+            for i in touching:
+                union(first, i)
+    for a, b in links:
+        union(a, b)
+    total = defaultdict(float)
+    for w in ways.values():
+        total[find(w.id)] += line_length_m(w.lons, w.lats)
+    return {i: total[find(i)] / 1000 for i in ways}
+
+
+def check_gaps(ways, starts, ends, ends_list, issues):
+    """Pair each open end with the nearest other open end within GAP_MAX_M, each end once.
+    Gaps and open ends on a short loose piece get priority 4 (see MAIN_CHAIN_KM)."""
     if not ends_list:
         return 0
     pts = shapely.points([(e[2], e[3]) for e in ends_list])
@@ -252,23 +310,36 @@ def check_gaps(ends_list, issues):
         if d <= GAP_MAX_M:
             pairs.append((d, i, j))
     pairs.sort()
-    used = set()
+    used, chosen = set(), []
     for d, i, j in pairs:
         if i in used or j in used:
             continue
         used.update((i, j))
+        chosen.append((d, i, j))
+    piece_km = piece_lengths_km(ways, starts, ends,
+                                [(ends_list[i][0].id, ends_list[j][0].id) for _, i, j in chosen])
+
+    def loose(w):
+        return piece_km[w.id] < MAIN_CHAIN_KM
+
+    def note(w):
+        return f" (loose piece of {piece_km[w.id]:.1f} km)" if loose(w) else ""
+
+    for d, i, j in chosen:
         a, b = ends_list[i], ends_list[j]
         label, prio = gap_class(d)
+        if loose(a[0]):
+            prio = 4
         # end -> start joins as they are, same side means one way must be reversed
         reverse = a[4] == b[4]
         nodes = tuple(sorted((a[1], b[1])))
-        msg = f"gap {label}" + (", one way must be reversed to join" if reverse else "")
+        msg = f"gap {label}" + (", one way must be reversed to join" if reverse else "") + note(a[0])
         issues.add("gap", prio, LineString([(a[2], a[3]), (b[2], b[3])]), [a[0], b[0]] if a[0] is not b[0] else [a[0]],
                    nodes=nodes, distance_m=d, message=msg)
     for k, (w, node, lon, lat, side) in enumerate(ends_list):
         if k not in used:
-            issues.add("dangling_end", 3, Point(lon, lat), [w], nodes=(node,),
-                       message=f"open {side}, no other open end within {GAP_MAX_M // 1000} km")
+            issues.add("dangling_end", 4 if loose(w) else 3, Point(lon, lat), [w], nodes=(node,),
+                       message=f"open {side}, no other open end within {GAP_MAX_M // 1000} km" + note(w))
     return len(ends_list)
 
 
@@ -477,8 +548,8 @@ def coastline_features(ways, way_rels, starts, ends):
                 "rel_ids": ",".join(str(r) for r in sorted({r for r, _ in rels})),
                 "admin_levels": ",".join(levels),
                 "rel_count": len({r for r, _ in rels}),
-                "start_date": w.start_date,
-                "end_date": w.end_date,
+                "start_date": w.raw_start,
+                "end_date": w.raw_end,
             },
         }
 
@@ -490,6 +561,15 @@ def write_seq(path, features):
             f.write(json.dumps(feat, separators=(",", ":")) + "\n")
             n += 1
     return n
+
+
+def check_dates(ways, issues):
+    """Dates that are not dates, or a start that is not before the end. They are ignored
+    by the checks and by dated_coastlines.py, so the way acts as if it had no such tag."""
+    for w in ways.values():
+        if w.date_problem:
+            issues.add("bad_date", 2, Point(w.lons[0], w.lats[0]), [w], has_dates=True,
+                       message=f"{w.date_problem}: the date is ignored until it is fixed")
 
 
 def main(coast_pbf, boundaries_pbf, errors_path, out_dir):
@@ -508,11 +588,13 @@ def main(coast_pbf, boundaries_pbf, errors_path, out_dir):
     dup_pairs = check_duplicates(ways, issues)
     check_reversed(ways, starts, ends, dup_pairs, issues)
     log("checking gaps")
-    n_open = check_gaps(open_ends(ways, starts, ends), issues)
+    n_open = check_gaps(ways, starts, ends, open_ends(ways, starts, ends), issues)
     log("checking rings")
     check_rings(ways, starts, issues)
     log("checking way shapes")
     check_way_shapes(ways, issues)
+    log("checking dates")
+    check_dates(ways, issues)
     log("checking pipeline errors")
     other = check_pipeline_errors(ways, read_pipeline_errors(errors_path), issues)
     n_issues = write_seq(f"{out_dir}/issues.geojsonseq", issues.items)
