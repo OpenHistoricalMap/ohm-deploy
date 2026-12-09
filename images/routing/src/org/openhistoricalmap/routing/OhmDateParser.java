@@ -16,12 +16,14 @@ public class OhmDateParser implements TagParser {
     public static final String START_KEY = "ohm_start";
     public static final String END_KEY = "ohm_end";
 
-    // 1/256 year (~1.4 days) is exact in binary, so minStorableValue passes the
-    // factor check. 21 bits cover -6000 .. ~2190; the max value means infinity and
-    // larger finite values are clamped by setDecimal.
-    private static final int BITS = 21;
+    // 1/512 year (~0.7 days) is exact in binary, so minStorableValue passes the
+    // factor check. 22 bits cover -6000 .. ~2190; the max value means infinity and
+    // larger finite values are clamped by setDecimal. A step under one day keeps
+    // the days apart: start rounds down and end rounds up, so the first and last
+    // day are always included and the day before or after is not.
+    private static final int BITS = 22;
     private static final double MIN_YEAR = -6000;
-    private static final double FACTOR = 1.0 / 256;
+    private static final double FACTOR = 1.0 / 512;
 
     private final DecimalEncodedValue startEnc;
     private final DecimalEncodedValue endEnc;
@@ -41,10 +43,20 @@ public class OhmDateParser implements TagParser {
 
     @Override
     public void handleWayTags(int edgeId, EdgeIntAccess edgeIntAccess, ReaderWay way, IntsRef relationFlags) {
-        double start = OhmDate.toDecimal(way.getTag("start_date", null), false);
-        double end = OhmDate.toDecimal(way.getTag("end_date", null), true);
+        // Copies made by OhmStreetNames carry their dates as decimal years
+        Object startCopy = way.getTag(OhmStreetNames.START_TAG, null);
+        Object endCopy = way.getTag(OhmStreetNames.END_TAG, null);
+        double start = startCopy instanceof Double d ? d : OhmDate.toDecimal(way.getTag("start_date", null), false);
+        double end = endCopy instanceof Double d ? d : OhmDate.toDecimal(way.getTag("end_date", null), true);
 
-        startEnc.setDecimal(false, edgeId, edgeIntAccess, Double.isNaN(start) ? MIN_YEAR : Math.max(MIN_YEAR, start));
-        endEnc.setDecimal(false, edgeId, edgeIntAccess, Double.isNaN(end) ? Double.POSITIVE_INFINITY : Math.max(MIN_YEAR, end));
+        startEnc.setDecimal(false, edgeId, edgeIntAccess,
+                Double.isNaN(start) || start < MIN_YEAR ? MIN_YEAR : step(start, false));
+        endEnc.setDecimal(false, edgeId, edgeIntAccess,
+                Double.isNaN(end) || Double.isInfinite(end) ? Double.POSITIVE_INFINITY : Math.max(MIN_YEAR, step(end, true)));
+    }
+
+    private static double step(double value, boolean up) {
+        double steps = (value - MIN_YEAR) / FACTOR;
+        return MIN_YEAR + (up ? Math.ceil(steps) : Math.floor(steps)) * FACTOR;
     }
 }

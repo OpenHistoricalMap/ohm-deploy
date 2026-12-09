@@ -19,6 +19,14 @@ RUN F=web-bundle/src/main/java/com/graphhopper/http/GraphHopperManaged.java \
 RUN F=core/src/main/java/com/graphhopper/routing/util/OSMParsers.java \
  && sed -i 's|^    public boolean acceptWay(ReaderWay way) {|&\n        if (org.openhistoricalmap.routing.OhmRailParser.isRail(way)) return true;|' $F \
  && grep -q OhmRailParser $F
+# Name unnamed ways from their type=street relations, one copy per name period (#1461).
+# Relations are read in the first pass, so the names are ready when the ways are imported.
+RUN F=core/src/main/java/com/graphhopper/reader/osm/OSMReader.java \
+ && sed -i 's|^    protected void preprocessRelations(ReaderRelation relation) {|&\n        org.openhistoricalmap.routing.OhmStreetNames.addRelation(relation);|' $F \
+ && grep -q OhmStreetNames $F \
+ && F=core/src/main/java/com/graphhopper/reader/osm/WaySegmentParser.java \
+ && sed -i 's|^            List<SegmentNode> segment = new ArrayList<>(way.getNodes().size());|            List<ReaderWay> ohmCopies = org.openhistoricalmap.routing.OhmStreetNames.copies(way);\n            if (ohmCopies != null) {\n                for (ReaderWay copy : ohmCopies)\n                    handleWay(copy);\n                return;\n            }\n&|' $F \
+ && grep -q OhmStreetNames $F
 RUN mvn -q -B -DskipTests -pl web -am package \
  && cp "$(ls web/target/graphhopper-web-*.jar | grep -v -e sources -e javadoc | head -1)" /graphhopper.jar
 # A graph only loads with the same profiles and encoded values it was built with,
