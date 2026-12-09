@@ -27,7 +27,7 @@ GraphHopper with an OHM plugin. Routes only use ways that existed on the request
 
 ## Street names
 
-A way without `name` takes the name of its `type=street` (or `associatedStreet`) relations. A street can change its name, so the import adds one copy of the way for each name period, with that name and those dates. The date filter picks the right copy. Only the graph gets the copies, the OHM data does not change.
+A way takes the name of its `type=street` (or `associatedStreet`) relations. A street can change its name, so the import adds one copy of the way for each name period, with that name and those dates. The date filter picks the right copy. When two relations cover the same date, the one that started last wins. Where no relation covers a date, the copy keeps the way's own `name`. Only the graph gets the copies, the OHM data does not change.
 
 Dates are kept to the day: the first and last day of a way are included.
 

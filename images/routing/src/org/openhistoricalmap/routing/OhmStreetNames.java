@@ -17,8 +17,8 @@ import java.util.TreeSet;
  * dates. We import one copy of the way for each period, with the name of that period
  * and the dates of that period. The date filter then picks the right copy.
  * <p>
- * Only the graph gets the copies, the OHM data does not change. Ways with a name tag
- * keep it and are not copied.
+ * Only the graph gets the copies, the OHM data does not change. Where no relation
+ * covers a period, the copy keeps the way's own name tag, if it has one.
  */
 public final class OhmStreetNames {
     /** Decimal years set on the copies. OhmDateParser reads them before start_date/end_date. */
@@ -68,8 +68,8 @@ public final class OhmStreetNames {
         if (periods == null)
             return null;
         String wayName = way.getTag("name");
-        if (wayName != null && !wayName.isBlank())
-            return null;
+        if (wayName != null && wayName.isBlank())
+            wayName = null;
 
         double wayStart = start(way), wayEnd = end(way);
         if (!(wayStart < wayEnd))
@@ -94,6 +94,8 @@ public final class OhmStreetNames {
             // other leave a gap of a few minutes. It holds no midday, so skip it.
             if (from != null && to - from > HALF_DAY) {
                 String name = nameAt(periods, from, to);
+                if (name == null)
+                    name = wayName;
                 Period last = pieces.isEmpty() ? null : pieces.get(pieces.size() - 1);
                 if (last != null && same(last.name, name))
                     pieces.set(pieces.size() - 1, new Period(last.start, to, name));
@@ -102,7 +104,7 @@ public final class OhmStreetNames {
             }
             from = to;
         }
-        if (pieces.size() == 1 && pieces.get(0).name == null)
+        if (pieces.size() == 1 && same(pieces.get(0).name, wayName))
             return null;
 
         List<ReaderWay> result = new ArrayList<>(pieces.size());
@@ -110,7 +112,9 @@ public final class OhmStreetNames {
             ReaderWay copy = new ReaderWay(way.getId());
             copy.getNodes().addAll(way.getNodes());
             copy.setTags(new LinkedHashMap<>(way.getTags()));
-            if (piece.name != null)
+            if (piece.name == null)
+                copy.removeTag("name");
+            else
                 copy.setTag("name", piece.name);
             copy.setTag(COPY_TAG, true);
             copy.setTag(START_TAG, piece.start + HALF_DAY);
