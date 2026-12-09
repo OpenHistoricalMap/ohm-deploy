@@ -118,8 +118,13 @@ tile-join --force --no-tile-size-limit -o "$OUT_DIR/$PMTILES_NAME.tmp.pmtiles" \
   "$work/pipeline_errors.pmtiles" "$work/issue_index.pmtiles"
 mv "$OUT_DIR/$PMTILES_NAME.tmp.pmtiles" "$OUT_DIR/$PMTILES_NAME"
 
-jq --argjson rc "$rc" --arg planet "${PLANET_KEY:-$PLANET_FILE}" \
-  '. + {osmcoastline_rc: $rc, planet: $planet}' "$work/issues-summary.json" > "$OUT_DIR/$ISSUES_NAME"
+# newest edit in the coastline data: edits after it are not in this run. The editor uses it to drop
+# issues that were already fixed (the run date is not enough, the planet can be days older)
+data_until=$(osmium fileinfo -e -g data.timestamp.last "$work/coastline.osm.pbf" 2>/dev/null || true)
+jq --argjson rc "$rc" --arg planet "${PLANET_KEY:-$PLANET_FILE}" --arg data_until "$data_until" \
+  '. + {osmcoastline_rc: $rc, planet: $planet}
+   + (if $data_until == "" then {} else {data_until: $data_until} end)' \
+  "$work/issues-summary.json" > "$OUT_DIR/$ISSUES_NAME"
 cat "$OUT_DIR/$ISSUES_NAME"
 log "$PMTILES_NAME is $(du -h "$OUT_DIR/$PMTILES_NAME" | cut -f1)"
 
