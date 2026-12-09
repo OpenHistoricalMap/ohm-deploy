@@ -1283,5 +1283,7 @@ ohmCoastline:
     AWS_SECRET_ACCESS_KEY: {{AWS_KEY_SECRET}}
     LOAD_TILER_DB: "true"
     # Build coastline-ohm.pmtiles for the coastline editor
+    # OSM land fill (merge_osm.sh) off for now: only OHM coastlines in the land polygons
+    OSM_FILL: "false"
     BUILD_PMTILES: "true"
     MAX_DROP_PCT: "20"

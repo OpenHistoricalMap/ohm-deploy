@@ -1352,7 +1352,8 @@ ohmRouting:
 ohmCoastline:
   # Off until it is tested on staging
   enabled: true
-  schedule: "0 3 * * 0"
+  # every 2 days at 03:00 UTC (the coastline editor needs fresh issues)
+  schedule: "0 3 */2 * *"
   priorityClass: medium-priority
   nodeSelector: {}
   nodeAffinity:
@@ -1372,5 +1373,7 @@ ohmCoastline:
     AWS_SECRET_ACCESS_KEY: {{AWS_KEY_SECRET}}
     LOAD_TILER_DB: "false"
     # Build coastline-ohm.pmtiles for the coastline editor
+    # OSM land fill (merge_osm.sh) off for now: only OHM coastlines in the land polygons
+    OSM_FILL: "false"
     BUILD_PMTILES: "true"
     MAX_DROP_PCT: "20"
