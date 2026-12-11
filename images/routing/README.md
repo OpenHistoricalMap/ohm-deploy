@@ -17,12 +17,21 @@ GraphHopper with an OHM plugin. Routes only use ways that existed on the request
   - `OhmDate`, `OhmDateParser`: `start_date`/`end_date` → `ohm_start`/`ohm_end`
   - `OhmFerrySpeedParser`: ferry speed → `ohm_ferry_speed`
   - `OhmRailParser`: rail access and speed → `ohm_rail_access`/`ohm_rail_speed`
+  - `OhmStreetNames`: street names from `type=street` relations
   - `OhmImportRegistry`: registers them
 - `test/` checks `OhmDate` against the tiler. It runs in the Docker build.
 - `config/` GraphHopper config and one JSON file per profile.
 - `scripts/start.sh` starts the server. If there is no graph for this image version, it builds one first.
 - `scripts/update.sh` runs from a CronJob. It applies replication diffs, builds a new graph and restarts the server.
 - `web/` test page: pick A, B, a profile and a date. The URL keeps them, so you can share a route.
+
+## Street names
+
+A way takes the name of its `type=street` (or `associatedStreet`) relations. A street can change its name, so the import adds one copy of the way for each name period, with that name and those dates. The date filter picks the right copy. When two relations cover the same date, the one that started last wins. Where no relation covers a date, the copy keeps the way's own `name`. Only the graph gets the copies, the OHM data does not change.
+
+Dates are kept to the day: the first and last day of a way are included.
+
+Limit: a barrier node (gate, bollard) on a copied way only blocks the first copy.
 
 ## Ferries
 
