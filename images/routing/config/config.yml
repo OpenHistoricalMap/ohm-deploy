@@ -39,6 +39,10 @@ graphhopper:
   prepare.lm.threads: 2
   import.osm.ignored_highways: proposed
   routing.snap_preventions_default: tunnel, bridge, ferry
+  # a point snaps to ways up to ~6 km away (20 cells of index.high_resolution 300 m),
+  # not ~1.2 km (the default 4), because many areas still have few ways in OHM.
+  # The website tells the user when a point was moved far.
+  index.max_region_search: 20
   # sea routes cross oceans, e.g. Sevilla - La Habana is ~7500 km
   routing.non_ch.max_waypoint_distance: 20000000
   # the API is public and takes any custom_model, so cap the work per request
