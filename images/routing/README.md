@@ -52,6 +52,8 @@ Foot, ferry and train only connect where the ways share a node. A ferry needs a 
 
 `prepare.min_network_size` is 10 (GraphHopper uses 200). With 200, the `ship` network is too small and gets removed.
 
+`index.max_region_search` is 20 (GraphHopper uses 4), so a point snaps to ways up to ~6 km away instead of ~1.2 km. Many areas still have few ways in OHM. The value is read when the graph loads, but it is in `config/`, so changing it builds a new graph.
+
 ## Graphs
 
 ```

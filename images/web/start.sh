@@ -73,6 +73,17 @@ EOF
   # Replace overpass-api.de with $OVERPASS_URL in the public assets, from https://github.com/OpenHistoricalMap/issues/issues/1034
   find "$workdir/public/assets/" -type f -exec sed -i -e "s#overpass-api.de#${OVERPASS_URL}#g" {} +
 
+  #### Setting up the routing (GraphHopper) url, e.g. routing.ohmstaging.org for previews
+  if [ -n "${ROUTING_URL:-}" ]; then
+    sed -i -e "s#routing.openhistoricalmap.org#${ROUTING_URL}#g" $workdir/config/settings.yml
+    # OSM.GRAPHHOPPER_URL is compiled into the assets. Rails serves the .gz/.br copies
+    # first and they still have the old host, so remove them for the changed files.
+    grep -rl --include="*.js" "routing.openhistoricalmap.org" "$workdir/public/assets/" | while read -r f; do
+      sed -i -e "s#routing.openhistoricalmap.org#${ROUTING_URL}#g" "$f"
+      rm -f "$f.gz" "$f.br"
+    done
+  fi
+
   ## Setting up OpenStreetMap authentication
   sed -i -e 's/^openstreetmap_auth_id: ".*"/openstreetmap_auth_id: "'$OPENSTREETMAP_AUTH_ID'"/g' $workdir/config/settings.yml
   sed -i -e 's/^openstreetmap_auth_secret: ".*"/openstreetmap_auth_secret: "'$OPENSTREETMAP_AUTH_SECRET'"/g' $workdir/config/settings.yml
