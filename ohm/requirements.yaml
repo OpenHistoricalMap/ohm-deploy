@@ -1,4 +1,4 @@
 dependencies:
   - name: osm-seed
-    version: '2.1.0-0.dev.git.1023.h78b6ac5'
+    version: '2.1.0-0.dev.git.1024.h81eb6fa'
     repository: https://osm-seed.github.io/osm-seed-chart/
