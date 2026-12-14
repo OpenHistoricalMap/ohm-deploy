@@ -48,7 +48,13 @@ Limit: a barrier node (gate, bollard) on a copied way only blocks the first copy
 
 ## Connections in `mixed`
 
-Foot, ferry and train only connect where the ways share a node. A ferry needs a street or path on its end node at each port. A railway needs a street at a level crossing or station. Without that, `mixed` gives "Connection between locations not found".
+In OHM a station is a node next to the track and a ferry ends in the water, so streets, railways and ferries rarely share a node. We don't want mappers to add fake connections, so after the import `OhmTransfers` adds short walking links in the graph only:
+
+- `railway=station`/`halt` or `public_transport=station` node: links the nearest railway and the nearest street or path, both up to 300 m away.
+- `amenity=ferry_terminal` node: links the nearest ferry and the nearest street, up to 300 m.
+- Open end of a ferry line (no street on it): links to the nearest street, up to 1 km.
+
+A long edge is split at the closest point. A link takes the walking time plus 5 minutes, keeps the station's dates and is called "Transfer at <station name>". Only `mixed` uses links (`ohm_transfer`). Stations mapped as areas, or not mapped at all, get no link.
 
 `prepare.min_network_size` is 10 (GraphHopper uses 200). With 200, the `ship` network is too small and gets removed.
 
