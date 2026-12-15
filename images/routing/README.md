@@ -10,6 +10,7 @@ GraphHopper built from the [OHM fork](https://github.com/OpenHistoricalMap/graph
 | `train` | railways only | #1474 |
 | `ship` | ferries (`route=ferry`) only | #1475 |
 | `mixed` | foot + ferry + train | #1476 |
+| `mixed_horse`, `mixed_carriage`, `mixed_car` | the same, with horse, carriage or car on streets | #1476 |
 
 ## Files
 
@@ -48,7 +49,7 @@ In OHM a station is a node next to the track and a ferry ends in the water, so s
 - `amenity=ferry_terminal` node: links the nearest ferry and the nearest street, up to 300 m.
 - Open end of a ferry line (no street on it): links to the nearest street, up to 1 km.
 
-A long edge is split at the closest point. A link takes the walking time plus 5 minutes, keeps the station's dates and is called "Transfer at <station name>". Only `mixed` uses links (`ohm_transfer`). Stations mapped as areas, or not mapped at all, get no link.
+A long edge is split at the closest point. A link takes the walking time plus 5 minutes, keeps the station's dates and is called "Transfer at <station name>". Only the `mixed` profiles use links (`ohm_transfer`). Stations mapped as areas, or not mapped at all, get no link.
 
 `prepare.min_network_size` is 10 (GraphHopper uses 200). With 200, the `ship` network is too small and gets removed.
 
