@@ -1,6 +1,6 @@
 # routing
 
-GraphHopper with an OHM plugin. Routes only use ways that existed on the requested date (#506, #695).
+GraphHopper built from the [OHM fork](https://github.com/OpenHistoricalMap/graphhopper/tree/ohm). Routes only use ways that existed on the requested date (#506, #695).
 
 ## Profiles
 
@@ -13,7 +13,6 @@ GraphHopper with an OHM plugin. Routes only use ways that existed on the request
 
 ## Files
 
-- `Dockerfile` builds GraphHopper from the [OHM fork](https://github.com/OpenHistoricalMap/graphhopper/tree/ohm) at `GRAPHHOPPER_SHA`. The fork has our classes in `core/src/main/java/org/openhistoricalmap/routing/` and a few calls to them in GraphHopper. The build fails if `OhmDateTest` (dates must match the tiler) fails.
 - `config/` GraphHopper config and one JSON file per profile.
 - `scripts/start.sh` starts the server. If there is no graph for this image version, it builds one first.
 - `scripts/update.sh` runs from a CronJob. It applies replication diffs, builds a new graph and restarts the server.
@@ -21,11 +20,11 @@ GraphHopper with an OHM plugin. Routes only use ways that existed on the request
 
 ## Street names
 
-A way takes the name of its `type=street` (or `associatedStreet`) relations. A street can change its name, so the import adds one copy of the way for each name period, with that name and those dates. The date filter picks the right copy. When two relations cover the same date, the one that started last wins. Where no relation covers a date, the copy keeps the way's own `name`. Only the graph gets the copies, the OHM data does not change.
+A way takes the `name` of its `type=street` or `associatedStreet` relations. If the street changed its name, the graph gets one copy of the way for each name, with its dates, and the date filter picks the right one. If two relations cover the same date, the newer one wins. If none covers a date, the way keeps its own `name`. The OHM data does not change.
 
-Dates are kept to the day: the first and last day of a way are included.
+Dates include the first and last day.
 
-Limit: a barrier node (gate, bollard) on a copied way only blocks the first copy.
+Limit: a barrier (gate, bollard) on a copied way only blocks the first copy.
 
 ## Ferries
 
