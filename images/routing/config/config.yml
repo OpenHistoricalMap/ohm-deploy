@@ -31,7 +31,7 @@ graphhopper:
     - profile: train
     - profile: ship
     - profile: mixed
-  graph.encoded_values: car_access, car_average_speed, road_access, foot_access, foot_priority, foot_average_speed, road_class, road_environment, osm_way_id, ohm_start, ohm_end, ohm_ferry_speed, ohm_rail_access, ohm_rail_speed
+  graph.encoded_values: car_access, car_average_speed, road_access, foot_access, foot_priority, foot_average_speed, road_class, road_environment, osm_way_id, ohm_start, ohm_end, ohm_ferry_speed, ohm_rail_access, ohm_rail_speed, ohm_transfer, ohm_transfer_speed
   # parts with fewer edges are not used to snap a point. Kept low because the
   # ship profile only has ferry ways, e.g. the Carrera de Indias is ~30 edges
   prepare.min_network_size: 10
@@ -39,6 +39,10 @@ graphhopper:
   prepare.lm.threads: 2
   import.osm.ignored_highways: proposed
   routing.snap_preventions_default: tunnel, bridge, ferry
+  # a point snaps to ways up to ~6 km away (20 cells of index.high_resolution 300 m),
+  # not ~1.2 km (the default 4), because many areas still have few ways in OHM.
+  # The website tells the user when a point was moved far.
+  index.max_region_search: 20
   # sea routes cross oceans, e.g. Sevilla - La Habana is ~7500 km
   routing.non_ch.max_waypoint_distance: 20000000
   # the API is public and takes any custom_model, so cap the work per request

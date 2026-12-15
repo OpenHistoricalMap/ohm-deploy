@@ -4,9 +4,9 @@ import com.graphhopper.routing.ev.DefaultImportRegistry;
 import com.graphhopper.routing.ev.ImportUnit;
 
 /**
- * Adds the ohm_start/ohm_end, ohm_ferry_speed and ohm_rail_access/ohm_rail_speed
+ * Adds the ohm_start/ohm_end, ohm_ferry_speed, ohm_rail_access/ohm_rail_speed and ohm_transfer/ohm_transfer_speed
  * encoded values. Enable them with
- * graph.encoded_values: ..., ohm_start, ohm_end, ohm_ferry_speed, ohm_rail_access, ohm_rail_speed
+ * graph.encoded_values: ..., ohm_start, ohm_end, ohm_ferry_speed, ohm_rail_access, ohm_rail_speed, ohm_transfer, ohm_transfer_speed
  */
 public class OhmImportRegistry extends DefaultImportRegistry {
     @Override
@@ -31,6 +31,11 @@ public class OhmImportRegistry extends DefaultImportRegistry {
                     OhmRailParser.SPEED_KEY);
         if (OhmRailParser.SPEED_KEY.equals(name))
             return ImportUnit.create(name, props -> OhmRailParser.createSpeed(), null);
+        // set by OhmTransfers after the import, there is no tag parser
+        if (OhmTransfers.KEY.equals(name))
+            return ImportUnit.create(name, props -> OhmTransfers.createAccess(), null, OhmTransfers.SPEED_KEY);
+        if (OhmTransfers.SPEED_KEY.equals(name))
+            return ImportUnit.create(name, props -> OhmTransfers.createSpeed(), null);
         return super.createImportUnit(name);
     }
 }

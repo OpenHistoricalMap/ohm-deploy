@@ -55,6 +55,18 @@ public class OhmDateParser implements TagParser {
                 Double.isNaN(end) || Double.isInfinite(end) ? Double.POSITIVE_INFINITY : Math.max(MIN_YEAR, step(end, true)));
     }
 
+    /** The stored start for a start_date tag, used by OhmTransfers for its links */
+    static double encodeStart(String startDate) {
+        double start = OhmDate.toDecimal(startDate, false);
+        return Double.isNaN(start) || start < MIN_YEAR ? MIN_YEAR : step(start, false);
+    }
+
+    /** The stored end for an end_date tag, used by OhmTransfers for its links */
+    static double encodeEnd(String endDate) {
+        double end = OhmDate.toDecimal(endDate, true);
+        return Double.isNaN(end) || Double.isInfinite(end) ? Double.POSITIVE_INFINITY : Math.max(MIN_YEAR, step(end, true));
+    }
+
     private static double step(double value, boolean up) {
         double steps = (value - MIN_YEAR) / FACTOR;
         return MIN_YEAR + (up ? Math.ceil(steps) : Math.floor(steps)) * FACTOR;

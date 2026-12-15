@@ -27,6 +27,15 @@ RUN F=core/src/main/java/com/graphhopper/reader/osm/OSMReader.java \
  && F=core/src/main/java/com/graphhopper/reader/osm/WaySegmentParser.java \
  && sed -i 's|^            List<SegmentNode> segment = new ArrayList<>(way.getNodes().size());|            List<ReaderWay> ohmCopies = org.openhistoricalmap.routing.OhmStreetNames.copies(way);\n            if (ohmCopies != null) {\n                for (ReaderWay copy : ohmCopies)\n                    handleWay(copy);\n                return;\n            }\n&|' $F \
  && grep -q OhmStreetNames $F
+# Transfer edges for mixed (#1476): remember stations and ferry terminals while the nodes
+# are read (before nodes off the ways are dropped), and add the links after the import,
+# before the subnetwork and landmark preparation.
+RUN F=core/src/main/java/com/graphhopper/reader/osm/WaySegmentParser.java \
+ && sed -i 's|^        public void handleNode(ReaderNode node) {|&\n            org.openhistoricalmap.routing.OhmTransfers.addNode(node);|' $F \
+ && [ "$(grep -c OhmTransfers $F)" = 1 ] \
+ && F=core/src/main/java/com/graphhopper/GraphHopper.java \
+ && sed -i 's|^            postImportOSM();|&\n            org.openhistoricalmap.routing.OhmTransfers.addEdges(baseGraph, encodingManager);|' $F \
+ && [ "$(grep -c OhmTransfers $F)" = 1 ]
 RUN mvn -q -B -DskipTests -pl web -am package \
  && cp "$(ls web/target/graphhopper-web-*.jar | grep -v -e sources -e javadoc | head -1)" /graphhopper.jar
 # A graph only loads with the same profiles and encoded values it was built with,

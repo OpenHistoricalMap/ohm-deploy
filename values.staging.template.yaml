@@ -1191,7 +1191,7 @@ osm-seed:
   # Level0 editor. Runs on Hetzner only; keep it off on EKS.
   # ====================================================================================================
   level0:
-    enabled: false
+    enabled: true
     replicas: 1
     priorityClass: "medium-priority"
     serviceAccount:
