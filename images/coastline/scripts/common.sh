@@ -36,10 +36,18 @@ DATED_NAME=land-dated.geojsonseq.gz
 
 log() { echo "$(date -u +%Y-%m-%dT%H:%M:%SZ) [$(basename "$0")] $*"; }
 
-# There is no planet-latest file. Planets are named planet-YYMMDD_0000.osm.pbf,
-# but not every day has one, so try each day back from today.
+# planet/state.txt holds the URL of the newest planet. When it can not be read,
+# try each day back from today (planets are named planet-YYMMDD_0000.osm.pbf).
 latest_planet_key() {
-  local i key
+  local i key url
+  url=$(curl -fsSL -A "$USER_AGENT" "$PLANET_DOWNLOAD_URL/planet/state.txt" 2>/dev/null | head -n1 | tr -d '[:space:]' || true)
+  case "$url" in
+    "$PLANET_DOWNLOAD_URL"/planet/planet-*.osm.pbf)
+      echo "${url#"$PLANET_DOWNLOAD_URL"/}"
+      return 0
+      ;;
+  esac
+  log "no planet in $PLANET_DOWNLOAD_URL/planet/state.txt, looking by date" >&2
   for i in $(seq 0 "$PLANET_MAX_AGE_DAYS"); do
     key="planet/planet-$(date -u -d "$i days ago" +%y%m%d)_0000.osm.pbf"
     if curl -fsI -A "$USER_AGENT" -o /dev/null "$PLANET_DOWNLOAD_URL/$key"; then
@@ -57,7 +65,14 @@ download_planet() {
   curl -fsSL -A "$USER_AGENT" -o "$PLANET_FILE.tmp" "$PLANET_DOWNLOAD_URL/$key"
   mv "$PLANET_FILE.tmp" "$PLANET_FILE"
   PLANET_KEY=$key
+  # build_pmtiles.sh runs as its own process: keep the name of the planet next to the file
+  echo "$key" > "$PLANET_FILE.key"
 }
+
+# The planet name saved by download_planet, for the summary
+if [ -z "${PLANET_KEY:-}" ] && [ -f "$PLANET_FILE.key" ]; then
+  PLANET_KEY=$(cat "$PLANET_FILE.key")
+fi
 
 # Number of features in a layer of an OGR source
 layer_count() {
