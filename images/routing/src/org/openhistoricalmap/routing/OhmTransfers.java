@@ -39,7 +39,8 @@ import java.util.Map;
  * fake connections, so after the import we add short walking links in the graph:
  *
  * - a railway=station/halt (or public_transport=station) node links the nearest
- *   railway to the nearest street or path, up to STATION_DISTANCE away
+ *   railway to the nearest street or path, up to STATION_DISTANCE away. Both must
+ *   exist at some time while the station does, see addEdges()
  * - an amenity=ferry_terminal node links the nearest ferry to the nearest street
  * - the open end of a ferry line links to the nearest street, up to PORT_DISTANCE
  *
@@ -137,9 +138,14 @@ public class OhmTransfers {
         int[] missing = new int[3];
         for (Place p : PLACES) {
             double max = p.kind == Kind.PORT ? PORT_DISTANCE : STATION_DISTANCE;
+            // Only link ways that existed at some time while the station did: the
+            // nearest street can be from another period (a Roman road next to a
+            // 19th century station), and a link to it is never usable.
+            double start = OhmDateParser.encodeStart(p.start), end = OhmDateParser.encodeEnd(p.end);
+            EdgeFilter sameTime = e -> e.get(startEnc) <= end && e.get(endEnc) >= start;
             End transport = p.kind == Kind.PORT ? nodeEnd(p) :
-                    snap(graph, index, p, p.kind == Kind.STATION ? rail : ferry, max);
-            End walk = snap(graph, index, p, street, max);
+                    snap(graph, index, p, both(p.kind == Kind.STATION ? rail : ferry, sameTime), max);
+            End walk = snap(graph, index, p, both(street, sameTime), max);
             if (transport == null || walk == null) {
                 missing[p.kind.ordinal()]++;
                 continue;
@@ -231,6 +237,10 @@ public class OhmTransfers {
             if (ferries == 1 && streets == 0)
                 PLACES.add(new Place(Kind.PORT, node, na.getLat(node), na.getLon(node), null, null, null));
         }
+    }
+
+    private static EdgeFilter both(EdgeFilter a, EdgeFilter b) {
+        return e -> a.accept(e) && b.accept(e);
     }
 
     private static End nodeEnd(Place p) {
