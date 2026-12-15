@@ -17,7 +17,7 @@ USER_AGENT=${USER_AGENT:-ohm-routing}
 APP_DIR=${APP_DIR:-/app}
 GH_JAR=$APP_DIR/graphhopper.jar
 GH_CONFIG=$APP_DIR/config/config.yml
-# Hash of config/ and src/, written at build time. A graph is only valid for the
+# Hash of config/ and the GraphHopper commit, written at build time. A graph is only valid for the
 # same profiles and encoded values, so each graph dir starts with this version.
 GRAPH_VERSION=$(cat "$APP_DIR/graph-version")
 

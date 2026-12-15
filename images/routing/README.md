@@ -13,13 +13,7 @@ GraphHopper with an OHM plugin. Routes only use ways that existed on the request
 
 ## Files
 
-- `src/` the plugin, copied into GraphHopper's `core` module by the Dockerfile:
-  - `OhmDate`, `OhmDateParser`: `start_date`/`end_date` → `ohm_start`/`ohm_end`
-  - `OhmFerrySpeedParser`: ferry speed → `ohm_ferry_speed`
-  - `OhmRailParser`: rail access and speed → `ohm_rail_access`/`ohm_rail_speed`
-  - `OhmStreetNames`: street names from `type=street` relations
-  - `OhmImportRegistry`: registers them
-- `test/` checks `OhmDate` against the tiler. It runs in the Docker build.
+- `Dockerfile` builds GraphHopper from the [OHM fork](https://github.com/OpenHistoricalMap/graphhopper/tree/ohm) at `GRAPHHOPPER_SHA`. The fork has our classes in `core/src/main/java/org/openhistoricalmap/routing/` and a few calls to them in GraphHopper. The build fails if `OhmDateTest` (dates must match the tiler) fails.
 - `config/` GraphHopper config and one JSON file per profile.
 - `scripts/start.sh` starts the server. If there is no graph for this image version, it builds one first.
 - `scripts/update.sh` runs from a CronJob. It applies replication diffs, builds a new graph and restarts the server.
@@ -42,7 +36,7 @@ Limit: a barrier node (gate, bollard) on a copied way only blocks the first copy
 
 ## Railways
 
-- GraphHopper drops railways on import. The Dockerfile patches `OSMParsers.acceptWay` to keep `rail`, `narrow_gauge`, `light_rail`, `subway`, `tram`, `monorail`, `funicular` and `preserved`.
+- GraphHopper drops railways on import. The fork patches `OSMParsers.acceptWay` to keep `rail`, `narrow_gauge`, `light_rail`, `subway`, `tram`, `monorail`, `funicular` and `preserved`.
 - Speed = 70% of `maxspeed`, or a default per railway type.
 - `oneway=yes` blocks the other direction.
 
@@ -68,7 +62,7 @@ A long edge is split at the closest point. A link takes the walking time plus 5 
 /data/graphs/current -> <version>-<timestamp>
 ```
 
-`<version>` is a hash of `config/`, `src/` and the GraphHopper version. After a change to any of them, the server builds a new graph on start.
+`<version>` is a hash of `config/` and `GRAPHHOPPER_SHA`. After a change to any of them, the server builds a new graph on start.
 
 Manifests: `ohm/templates/routing/`. Values: `ohmRouting` in `values.*.template.yaml`.
 
