@@ -271,8 +271,29 @@ def test_loose_pieces():
     assert by_nodes[("gap", "5,8")]["priority"] == 4, props
 
 
+def test_pipeline_fix_on_loose_piece():
+    ways = {
+        # a long coast (about 111 km) and a short loose piece (0.3 km), both closed by osmcoastline
+        1: cf.Way(1, 1, [1, 2], [0, 1], [0, 0], "", ""),
+        3: cf.Way(3, 1, [5, 6], [0, 300 * M], [5, 5], "", ""),
+    }
+    starts, ends = cf.endpoint_index(ways)
+    issues = cf.Issues()
+    _, piece_km = cf.check_gaps(ways, starts, ends, cf.open_ends(ways, starts, ends), issues)
+    errors = [
+        {"type": "Feature", "properties": {"error": "fixed_end_point", "osm_id": 1},
+         "geometry": {"type": "Point", "coordinates": [0, 0]}},
+        {"type": "Feature", "properties": {"error": "fixed_end_point", "osm_id": 3},
+         "geometry": {"type": "Point", "coordinates": [0, 5]}},
+    ]
+    cf.check_pipeline_errors(ways, errors, issues, piece_km)
+    fixes = {p["way_ids"]: p["priority"] for p in (f["properties"] for f in issues.items) if p["type"] == "pipeline_fix"}
+    assert fixes == {"1": 2, "3": 4}, fixes
+
+
 if __name__ == "__main__":
     test_loose_pieces()
+    test_pipeline_fix_on_loose_piece()
     test_dates()
     test_bad_dates()
     test_all()

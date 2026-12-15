@@ -293,9 +293,10 @@ def piece_lengths_km(ways, starts, ends, links):
 
 def check_gaps(ways, starts, ends, ends_list, issues):
     """Pair each open end with the nearest other open end within GAP_MAX_M, each end once.
-    Gaps and open ends on a short loose piece get priority 4 (see MAIN_CHAIN_KM)."""
+    Gaps and open ends on a short loose piece get priority 4 (see MAIN_CHAIN_KM).
+    Returns the number of open ends and the piece length of each way."""
     if not ends_list:
-        return 0
+        return 0, {}
     pts = shapely.points([(e[2], e[3]) for e in ends_list])
     tree = shapely.STRtree(pts)
     # degrees for GAP_MAX_M at each latitude (longitude is the wide one)
@@ -340,7 +341,7 @@ def check_gaps(ways, starts, ends, ends_list, issues):
         if k not in used:
             issues.add("dangling_end", 4 if loose(w) else 3, Point(lon, lat), [w], nodes=(node,),
                        message=f"open {side}, no other open end within {GAP_MAX_M // 1000} km" + note(w))
-    return len(ends_list)
+    return len(ends_list), piece_km
 
 
 def build_chains(ways, starts):
@@ -484,8 +485,9 @@ def read_pipeline_errors(path):
     return out
 
 
-def check_pipeline_errors(ways, errors, issues):
-    """Classify osmcoastline errors. Every overlap / intersection ends in exactly one type."""
+def check_pipeline_errors(ways, errors, issues, piece_km):
+    """Classify osmcoastline errors. Every overlap / intersection ends in exactly one type.
+    A gap closed by osmcoastline on a short loose piece gets priority 4, like check_gaps."""
     line_list = list(ways.values())
     tree = shapely.STRtree([LineString(w.coords()) if len(w.nodes) >= 2 else Point(w.lons[0], w.lats[0])
                             for w in line_list])
@@ -501,7 +503,8 @@ def check_pipeline_errors(ways, errors, issues):
                              predicate="dwithin", distance=1e-5)
             ids = {line_list[i].id for i in idx} | ({osm_id} if osm_id in ways else set())
             near = [ways[i] for i in sorted(ids)]
-            issues.add("pipeline_fix", 2, geom, near, id_key=f"{err}:{round(geom.centroid.x, 6)},{round(geom.centroid.y, 6)}",
+            loose = bool(near) and all(piece_km.get(w.id, 0) < MAIN_CHAIN_KM for w in near)
+            issues.add("pipeline_fix", 4 if loose else 2, geom, near, id_key=f"{err}:{round(geom.centroid.x, 6)},{round(geom.centroid.y, 6)}",
                        message=f"osmcoastline {err}: gap closed by osmcoastline, fix it in the data")
         elif err in ("overlap", "intersection"):
             # ways under the error, about 1 m
@@ -588,7 +591,7 @@ def main(coast_pbf, boundaries_pbf, errors_path, out_dir):
     dup_pairs = check_duplicates(ways, issues)
     check_reversed(ways, starts, ends, dup_pairs, issues)
     log("checking gaps")
-    n_open = check_gaps(ways, starts, ends, open_ends(ways, starts, ends), issues)
+    n_open, piece_km = check_gaps(ways, starts, ends, open_ends(ways, starts, ends), issues)
     log("checking rings")
     check_rings(ways, starts, issues)
     log("checking way shapes")
@@ -596,7 +599,7 @@ def main(coast_pbf, boundaries_pbf, errors_path, out_dir):
     log("checking dates")
     check_dates(ways, issues)
     log("checking pipeline errors")
-    other = check_pipeline_errors(ways, read_pipeline_errors(errors_path), issues)
+    other = check_pipeline_errors(ways, read_pipeline_errors(errors_path), issues, piece_km)
     n_issues = write_seq(f"{out_dir}/issues.geojsonseq", issues.items)
 
     by_type, by_prio = Counter(), defaultdict(Counter)
