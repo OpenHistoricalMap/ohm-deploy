@@ -1,6 +1,6 @@
 FROM mediagis/nominatim:5.3.3
 
-ENV OPENHISTORICALMAP_NOMINATIM_GITSHA=6f893b92bf32780528f97598196226d0bb5c77cd
+ENV OPENHISTORICALMAP_NOMINATIM_GITSHA=fc33df39f71f1d0e58721cc74744bc51edd221eb
 ENV OHM_NOMINATIM_URL=https://codeload.github.com/OpenHistoricalMap/Nominatim/tar.gz/${OPENHISTORICALMAP_NOMINATIM_GITSHA}
 ENV COUNTRY_GRID_URL=https://www.nominatim.org/data/country_grid.sql.gz
 # use DateFunctions-plpgsql for Nominatim  as we do in imposm

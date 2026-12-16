@@ -29,6 +29,28 @@ flex.RELATION_TYPES['collection'] = relation_as_any
 flex.RELATION_TYPES['chronology'] = relation_as_any
 flex.RELATION_TYPES['site'] = relation_as_any
 
+-- Members of each chronology relation, so search can show one result per
+-- chronology instead of one per member (issue #1478). osm2pgsql keeps the
+-- rows in sync on updates because the table is keyed by the relation id.
+local chronology_member = osm2pgsql.define_table({
+    name = 'ohm_chronology_member',
+    ids = { type = 'relation', id_column = 'chronology_id' },
+    columns = {
+        { column = 'member_id', type = 'int8', not_null = true },
+    },
+    indexes = {
+        { column = 'member_id', method = 'btree' },
+    },
+})
+
+local function add_chronology_members(object)
+    for _, member in ipairs(object.members) do
+        if member.type == 'r' then
+            chronology_member:insert({ member_id = member.ref })
+        end
+    end
+end
+
 -- Street, road route and chronology relations often carry only identity tags
 -- (type, name, dates), so give them a main tag or flex-base drops them.
 -- The tag has to be there before the place is built: Nominatim copies the
@@ -40,6 +62,9 @@ local original_process_relation = flex.process_relation
 
 function flex.process_relation(object)
     local tags = object.tags
+    if tags.type == 'chronology' then
+        add_chronology_members(object)
+    end
     if tags.type == 'street' and tags.highway == nil then
         tags.highway = 'road'
     elseif tags.type == 'route' and tags.route == 'road' and tags.highway == nil then
