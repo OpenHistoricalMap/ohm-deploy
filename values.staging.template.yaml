@@ -1241,10 +1241,10 @@ ohmRouting:
     localVolumeSize: 20Gi
   server:
     replicaCount: 1
-    javaOpts: "-Xms1g -Xmx3g"
+    javaOpts: "-Xms1g -Xmx4500m"
     resources:
       requests: { cpu: 500m, memory: 3Gi }
-      limits: { memory: 5Gi }
+      limits: { memory: 6Gi }
   update:
     enabled: true
     schedule: "0 */2 * * *"

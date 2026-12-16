@@ -1,0 +1,15 @@
+{
+  "priority": [
+    { "if": "ohm_transfer", "multiply_by": "1" },
+    { "else_if": "ohm_rail_access", "multiply_by": "1" },
+    { "else_if": "road_environment == FERRY", "multiply_by": "1" },
+    { "else_if": "road_class == MOTORWAY", "multiply_by": "0" },
+    { "else_if": "!car_access && !foot_access && road_class != BRIDLEWAY && road_class != TRACK", "multiply_by": "0" }
+  ],
+  "speed": [
+    { "if": "ohm_transfer", "limit_to": "ohm_transfer_speed" },
+    { "else_if": "road_environment == FERRY", "limit_to": "ohm_ferry_speed" },
+    { "else_if": "ohm_rail_access", "limit_to": "ohm_rail_speed" },
+    { "else": "", "limit_to": "10" }
+  ]
+}
