@@ -1,4 +1,4 @@
-FROM python:3.12-slim
+FROM public.ecr.aws/docker/library/python:3.12-slim
 
 ENV DEBIAN_FRONTEND=noninteractive \
     UV_LINK_MODE=copy \
@@ -15,8 +15,8 @@ RUN curl -LsSf https://astral.sh/uv/install.sh | sh
 
 WORKDIR /app
 
-ENV GITSHA_PLANET_STATS=ea77a1a2658054aa806d857dc0d9096a868b17ab
-RUN git clone https://github.com/danvk/ohm.git /app && git checkout $GITSHA_PLANET_STATS
+ENV GITSHA_PLANET_STATS=b3ae7cbe15ec215f179ba2b22225eed5c6530e32
+RUN git clone https://github.com/OpenHistoricalMap/ohm-planet-stats.git /app && git checkout $GITSHA_PLANET_STATS
 RUN uv sync --frozen || uv sync
 
 COPY start.sh /app/start.sh
