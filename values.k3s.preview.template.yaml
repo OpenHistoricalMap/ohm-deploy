@@ -28,7 +28,8 @@ osm-seed:
       MAILER_USERNAME: "{{MAILER_USERNAME}}"
       MAILER_PASSWORD: "{{MAILER_PASSWORD}}"
       MAILER_FROM: web@noreply.openhistoricalmap.org
-      NOMINATIM_URL: nominatim.openhistoricalmap.org
+      # preview Nominatim with chronology grouping (issue #1478)
+      NOMINATIM_URL: nominatim-preview.openhistoricalmap.org
       OVERPASS_URL: overpass-api.openhistoricalmap.org
       VTILES_DOMAIN: vtiles.openhistoricalmap.org
       # staging router, so previews show routing changes before production
