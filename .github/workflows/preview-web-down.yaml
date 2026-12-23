@@ -37,12 +37,12 @@ jobs:
           echo "namespace=preview"        >> $GITHUB_OUTPUT
           echo "host=$SLUG.ohmstaging.org" >> $GITHUB_OUTPUT
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         if: steps.r.outputs.skip != 'true'
 
       - name: Install helm
         if: steps.r.outputs.skip != 'true'
-        uses: azure/setup-helm@v4
+        uses: azure/setup-helm@v5
         with:
           version: v3.15.1
 
