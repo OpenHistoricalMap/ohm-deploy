@@ -54,7 +54,7 @@ RUN autoreconf -f -i \
     && rm -rf /tmp/src /tmp/src.tar.gz
 
 ARG WIKTORN_TAG
-FROM wiktorn/overpass-api:v0.7.62.9
+FROM wiktorn/overpass-api:v0.7.62.11
 
 COPY --from=builder /app/bin/     /app/bin/
 COPY --from=builder /app/cgi-bin/ /app/cgi-bin/
