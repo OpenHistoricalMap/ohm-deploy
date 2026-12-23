@@ -1,5 +1,5 @@
 # GraphHopper with the OHM classes, from the OHM fork (branch ohm)
-FROM maven:3.9-eclipse-temurin-25-noble AS build
+FROM maven:3.10.2-eclipse-temurin-25-noble AS build
 ARG GRAPHHOPPER_REPO=https://github.com/OpenHistoricalMap/graphhopper.git
 ARG GRAPHHOPPER_SHA=982ce749598573608b8cc921931877e7ff2db4e3
 WORKDIR /gh
