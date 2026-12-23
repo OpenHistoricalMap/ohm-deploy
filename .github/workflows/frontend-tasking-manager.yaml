@@ -11,7 +11,7 @@ jobs:
     environment: ${{ github.ref_name == 'main' && 'production' || 'staging' }}
     steps:
       - name: Cancel Previous Runs
-        uses: styfle/cancel-workflow-action@0.8.0
+        uses: styfle/cancel-workflow-action@0.13.1
         with:
           access_token: ${{ github.token }}
 
@@ -73,7 +73,7 @@ jobs:
           REACT_APP_HOMEPAGE_STATS_API_URL: https://tm-api.openhistoricalmap.org/api/v2/system/statistics/
           
       - name: Checkout tasking-manager repo
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           repository: OpenHistoricalMap/tasking-manager
           ref: fc935876d43430c55c2c74601c6b46d1e3eda8fa
@@ -83,7 +83,7 @@ jobs:
         run: ls -la tasking-manager
 
       - name: Use Node.js 22
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: '22.x'
 
@@ -99,7 +99,7 @@ jobs:
           npx craco build
 
       - name: Setup Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: '3.12'
 

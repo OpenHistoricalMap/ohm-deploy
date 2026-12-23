@@ -70,7 +70,7 @@ jobs:
           echo "env=$ENV" >> $GITHUB_OUTPUT
           echo "Deploying ref=$BRANCH ($SHA) to $ENV"
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ steps.src.outputs.sha }}
           fetch-depth: 0
@@ -80,7 +80,7 @@ jobs:
       # history => same tags build-images pushed.
       # ============================================================
       - name: Setup Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: '3.11'
 
@@ -96,7 +96,7 @@ jobs:
       # vars.* for public values. Same names in both environments.
       # ============================================================
       - name: Substitute secrets
-        uses: bluwy/substitute-string-action@v1
+        uses: bluwy/substitute-string-action@v4
         with:
           _input-file: values.${{ steps.src.outputs.env }}.template.yaml
           _format-key: '{{key}}'
