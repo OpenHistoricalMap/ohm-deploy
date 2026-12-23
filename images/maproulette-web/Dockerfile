@@ -13,7 +13,7 @@ RUN npm ci
 ENV NODE_OPTIONS="--max-old-space-size=8192"
 RUN npm run build
 
-FROM nginx:1.27-alpine
+FROM nginx:1.31-alpine
 
 # jq is used by the entrypoint to merge runtime VITE_* env vars into env.json
 RUN apk add --no-cache jq
