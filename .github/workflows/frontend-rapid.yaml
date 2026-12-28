@@ -9,13 +9,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Cancel Previous Runs
-        uses: styfle/cancel-workflow-action@0.8.0
+        uses: styfle/cancel-workflow-action@0.13.1
         with:
           access_token: ${{ github.token }}
 
       - name: Set environment variables - Staging
         if: github.ref == 'refs/heads/staging'
-        uses: allenevans/set-env@v2.0.0
+        uses: allenevans/set-env@v4.0.0
         with:
           RAPID_BUCKET: rapid-staging.openhistoricalmap.org
           CLOUDFRONT_DISTRIBUTION_ID: E12LU6N0NDXVAX
@@ -26,7 +26,7 @@ jobs:
 
       - name: Set environment variables - Production
         if: github.ref == 'refs/heads/main'
-        uses: allenevans/set-env@v2.0.0
+        uses: allenevans/set-env@v4.0.0
         with:
           RAPID_BUCKET: rapid.openhistoricalmap.org
           CLOUDFRONT_DISTRIBUTION_ID: E3VOVJ6DH8HALM
@@ -36,19 +36,19 @@ jobs:
           OHM_CLIENT_SECRET: ${{ secrets.PRODUCTION_RAPID_CLIENT_SECRET }}
 
       - name: Checkout rapid repo
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           repository: OpenHistoricalMap/Rapid
           ref: 042f2e27ab0b9a5192549fc17a1ee0f91acab67f
 
       - name: Use Node.js 18
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: 18
 
       - name: Cache node modules
         id: cache-node-modules
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         env:
           cache-name: cache-node-modules
         with:
@@ -81,7 +81,7 @@ jobs:
           npm run dist
           sed -e "s|i.client_id|i.client_id,client_secret:\"${OHM_CLIENT_SECRET}\"|g" dist/rapid.min.js > tmpfile && mv tmpfile dist/rapid.min.js
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
 

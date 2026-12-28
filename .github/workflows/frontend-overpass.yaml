@@ -16,7 +16,7 @@ jobs:
     steps:
 
       - name: Cancel Previous Runs
-        uses: styfle/cancel-workflow-action@0.13.0
+        uses: styfle/cancel-workflow-action@0.13.1
         with:
           access_token: ${{ github.token }}
 
@@ -37,12 +37,12 @@ jobs:
           CLOUDFRONT_DISTRIBUTION_ID: E24URY7SKM2LDD
 
       - name: Setup Node.js
-        uses: actions/setup-node@v6
+        uses: actions/setup-node@v7
         with:
           node-version: "24"
 
       - name: Checkout overpass-turbo repo
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         with:
           repository: OpenHistoricalMap/overpass-turbo
           ref: 7326b3f9b2b3797ddc1924455ac87b4ea7524f94
@@ -64,7 +64,7 @@ jobs:
         working-directory: overpass-turbo
 
       - name: Setup Python
-        uses: actions/setup-python@v6
+        uses: actions/setup-python@v7
         with:
           python-version: "3.10"
 

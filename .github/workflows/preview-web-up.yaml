@@ -45,20 +45,20 @@ jobs:
           echo "namespace=preview"         >> $GITHUB_OUTPUT
           echo "host=$SLUG.ohmstaging.org" >> $GITHUB_OUTPUT
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ steps.n.outputs.branch }}
           fetch-depth: 0
 
       - name: Login to GitHub Container Registry
-        uses: docker/login-action@v3
+        uses: docker/login-action@v4
         with:
           registry: ghcr.io
           username: ${{ github.repository_owner }}
           password: ${{ secrets.GHCR_GITHUB_TOKEN }}
 
       - name: Setup Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: '3.11'
 
@@ -76,7 +76,7 @@ jobs:
         run: chartpress --push
 
       - name: Install helm
-        uses: azure/setup-helm@v4
+        uses: azure/setup-helm@v5
         with:
           version: v3.15.1
 
@@ -103,7 +103,7 @@ jobs:
         run: kubectl get namespace ${{ steps.n.outputs.namespace }}
 
       - name: Substitute secrets into preview values
-        uses: bluwy/substitute-string-action@v3
+        uses: bluwy/substitute-string-action@v4
         with:
           _input-file: 'values.k3s.preview.template.yaml'
           _format-key: '{{key}}'
