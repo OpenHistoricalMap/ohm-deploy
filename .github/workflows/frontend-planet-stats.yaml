@@ -20,7 +20,7 @@ jobs:
     steps:
 
       - name: Cancel Previous Runs
-        uses: styfle/cancel-workflow-action@0.13.0
+        uses: styfle/cancel-workflow-action@0.13.1
         with:
           access_token: ${{ github.token }}
 
@@ -39,7 +39,7 @@ jobs:
           DASHBOARD_SERVER: https://planet.openhistoricalmap.org/planet-stats
 
       - name: Checkout dashboard repo
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         with:
           repository: ${{ env.DASHBOARD_REPO }}
           ref: ${{ env.DASHBOARD_GITSHA }}
@@ -55,7 +55,7 @@ jobs:
           ls -la site site/dashboard
 
       - name: Deploy to Cloudflare Pages
-        uses: cloudflare/wrangler-action@v3
+        uses: cloudflare/wrangler-action@v4
         with:
           apiToken: ${{ secrets.DEPLOY_CLOUDFLARE_PAGES_API_TOKEN }}
           accountId: ${{ env.CLOUDFLARE_ACCOUNT_ID }}
