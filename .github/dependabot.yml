@@ -1,0 +1,31 @@
+version: 2
+updates:
+  # Base images of the Dockerfiles in images/*. One pull request per image, so
+  # a broken build does not block the others. Merging to staging builds the
+  # image and deploys it to the staging cluster.
+  - package-ecosystem: "docker"
+    directories:
+      - "/images/*"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    open-pull-requests-limit: 5
+    ignore:
+      # Major versions (postgres 17 -> 18, ruby 3 -> 4) need a planned
+      # upgrade, not an automatic pull request.
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+      # Stay on the Ubuntu LTS release: 24.10 is a minor version for
+      # Dependabot, but it is not an LTS.
+      - dependency-name: "ubuntu"
+        update-types: ["version-update:semver-minor"]
+
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    groups:
+      actions:
+        patterns:
+          - "*"
