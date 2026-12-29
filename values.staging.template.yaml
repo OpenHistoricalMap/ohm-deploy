@@ -1120,14 +1120,14 @@ osm-seed:
   # Variables for ohmx-adiff-builder (osmcha augmented diff source)
   # ====================================================================================================
   osmxAdiffBuilder:
-    enabled: false
+    enabled: true
     # Give the initial osmx build (download planet + build db) time before the
     # liveness probe starts checking for the create_diff_files heartbeat.
     livenessProbe:
       initialDelaySeconds: 18000
     env:
       # --- Settings
-      PLANET_PBF_URL: https://planet.openhistoricalmap.org/planet/planet-260601_0301.osm.pbf
+      PLANET_PBF_URL: https://planet.openhistoricalmap.org/planet/planet-261229_0000.osm.pbf
       MINUTE_REPLICATION_URL: https://planet.openhistoricalmap.org/replication/minute
       API_URL: https://api.openhistoricalmap.org
       HEARTBEAT_DIR: /tmp/heartbeat
@@ -1151,9 +1151,15 @@ osm-seed:
       storageClassName: ""
       # k3s: staticHostPath=true uses a fixed hostPath dir (reusable across releases); false = dynamic local-path
       staticHostPath: true
-      localVolumeHostPath: /mnt/osmx-adiff-data
+      localVolumeHostPath: /mnt/osmx-adiff-data-staging
       localVolumeSize: 50Gi
-    resources: {}
+    resources:
+      requests:
+        memory: "2Gi"
+        cpu: "1"
+      limits:
+        memory: "12Gi"
+        cpu: "4"
     nodeSelector: {}
     nodeAffinity:
       enabled: true
