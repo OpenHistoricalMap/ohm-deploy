@@ -1,4 +1,4 @@
-FROM public.ecr.aws/docker/library/python:3.12-slim
+FROM public.ecr.aws/docker/library/python:3.15-slim
 
 ENV DEBIAN_FRONTEND=noninteractive \
     UV_LINK_MODE=copy \
